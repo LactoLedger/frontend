@@ -28,3 +28,29 @@ export interface CollectionCenter {
   name: string;
   region: string;
 }
+
+export interface FarmerListItem {
+  farmerId: string
+  mobileNumber: string
+  phoneType: string
+  registrationComplete: boolean
+  bankDisbursementEligible: boolean
+  createdAt: string | null
+}
+
+// Decimals are JSON numbers built from a validated decimal string (see features/intake/intakeValidation).
+export interface IntakeRequest {
+  farmerId: string
+  collectionCenterId: string
+  volumeLiters: number
+  lr: number
+  fatPercent: number
+}
+
+// Wire format of the computed fields is unconfirmed (number or string): render exactly as received.
+export interface IntakeRecord {
+  nf: number | string
+  snf: number | string
+  payoutAmount: number | string
+  [field: string]: unknown
+}
