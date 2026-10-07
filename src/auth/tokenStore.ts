@@ -61,19 +61,20 @@ function createIndexedDbTokenStore(): TokenStore {
       }),
     saveSession: (session) =>
       withDb(async (db) => {
-        cache = session
         await db.put('auth', session, 'session')
+        cache = session // only after the write succeeded
       }),
     saveCenter: (center) =>
       withDb(async (db) => {
         await db.put('auth', center, 'center')
       }),
-    clearAuth: () =>
-      withDb(async (db) => {
-        cache = null
+    clearAuth: () => {
+      cache = null // forget the token even if storage is unavailable
+      return withDb(async (db) => {
         const tx = db.transaction('auth', 'readwrite')
         await Promise.all([tx.store.delete('session'), tx.store.delete('center'), tx.done])
-      }),
+      })
+    },
     peekToken: () => cache?.token ?? null,
   }
 }
