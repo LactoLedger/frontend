@@ -3,7 +3,7 @@ export default function CollectionCentersPage() {
   return (
     <main>
       <h1>Collection Centers</h1>
-      <p>Placeholder: implemented in a later Epic</p>
+      <p>Placeholder: will be built in Stage 2</p>
     </main>
   )
 }
