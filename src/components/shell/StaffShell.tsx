@@ -1,0 +1,76 @@
+import { NavLink, Outlet } from 'react-router-dom'
+import { useAuth } from '../../auth/useAuth'
+import { useOnlineStatus } from '../../hooks/useOnlineStatus'
+
+const NAV_ITEMS = [
+  { to: '/intake/new', label: 'Intake' },
+  { to: '/farmers', label: 'Farmers' },
+  { to: '/collection-centers', label: 'Collection Centers' },
+  { to: '/disbursements', label: 'Disbursements' },
+  { to: '/inquiries', label: 'Inquiries' },
+]
+
+// Layout for the Staff/Admin routes (SRS §4.1). Page content is rendered by the pages via <main>.
+export default function StaffShell() {
+  const { center, centerNotice, logout } = useAuth()
+  const online = useOnlineStatus()
+
+  return (
+    <div className="flex min-h-screen flex-col md:flex-row-reverse">
+      <div className="flex min-w-0 flex-1 flex-col pb-16 md:pb-0">
+        <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-white px-4 py-2">
+          <div className="min-w-0">
+            <p className="text-lg font-bold text-primary">LactoLedger</p>
+            {center ? (
+              <p className="truncate text-sm text-secondary">
+                {center.name} · {center.region}
+              </p>
+            ) : (
+              <p className="text-sm text-secondary">Collection Center unavailable</p>
+            )}
+          </div>
+          <div className="flex items-center gap-3">
+            <span
+              role="status"
+              className={`rounded-full px-3 py-1 text-sm font-medium ${
+                online ? 'bg-success-tint text-success' : 'bg-accent-tint text-accent'
+              }`}
+            >
+              {online ? 'Online' : 'Offline'}
+            </span>
+            <button type="button" className="btn btn-secondary" onClick={() => void logout()}>
+              Log out
+            </button>
+          </div>
+        </header>
+        {centerNotice && (
+          <p className="bg-accent-tint px-4 py-2 text-sm text-secondary" role="status">
+            Could not load your Collection Center: {centerNotice}
+          </p>
+        )}
+        <Outlet />
+      </div>
+      <nav
+        aria-label="Main"
+        className="fixed inset-x-0 bottom-0 z-10 border-t border-border bg-white md:static md:w-56 md:shrink-0 md:border-t-0 md:border-r"
+      >
+        <ul className="flex md:flex-col md:p-2">
+          {NAV_ITEMS.map((item) => (
+            <li key={item.to} className="flex-1 md:flex-none">
+              <NavLink
+                to={item.to}
+                className={({ isActive }) =>
+                  `nav-link flex h-full min-h-[44px] w-full items-center justify-center px-1 text-center text-xs font-medium no-underline md:justify-start md:rounded-md md:px-3 md:text-left md:text-base ${
+                    isActive ? 'bg-primary-tint text-primary-dark' : 'text-secondary'
+                  }`
+                }
+              >
+                {item.label}
+              </NavLink>
+            </li>
+          ))}
+        </ul>
+      </nav>
+    </div>
+  )
+}
