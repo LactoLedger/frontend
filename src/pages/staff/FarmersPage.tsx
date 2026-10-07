@@ -3,7 +3,7 @@ export default function FarmersPage() {
   return (
     <main>
       <h1>Farmers</h1>
-      <p>Placeholder: implemented in a later Epic</p>
+      <p>Placeholder: will be built in Stage 2</p>
     </main>
   )
 }
