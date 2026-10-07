@@ -1,0 +1,2228 @@
+<!doctype html>
+<!--
+  LactoLedger — Clickable UI Prototype (Step 2.1, Phase 2)
+  Generated from SRS.md v0.1 (Draft) + knowledge_base.md, per the Step 2.1 prompt.
+
+  ASSUMPTION (TBD-11 / open item): No CSS framework is specified by the SRS beyond
+  "React.js (Frontend)" in the Proposal's Resource Requirements. Tailwind CSS (via CDN)
+  is used here as this prototype's own implementation choice, not an SRS-sourced decision.
+
+  ASSUMPTION (Inferred Addition, Step 1 of the build prompt): A persistent nav shell for
+  the Collection Center Staff/Admin surface is implied by SRS §4.1 but is not itself a
+  routed view in Appendix E. Built here as a shared shell wrapping the Intake, Farmer/CC,
+  Disbursement, and Inquiry views.
+
+  NOTE ON ERROR-BODY DISCREPANCY (not in the original build prompt, found during SRS
+  cross-check): the SRS contains two different 403 JSON error bodies —
+  REQ-FUNC-AUTH.6's own prose gives `{"success":false,"error":"Insufficient privileges
+  for this action"}`, while the actual API Contract tables in §4.3 (repeated 5×) give
+  `{"success":false,"error":"Access Denied: Insufficient privileges."}`. This prototype's
+  generic /403 page uses the §4.3 wording since it is the one repeated as the literal wire
+  format across every endpoint contract table; REQ-FUNC-PORTAL.10's distinct
+  "Not authorized to access this resource" body is used only for Farmer-Portal
+  cross-account access attempts, per its own requirement text.
+-->
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>LactoLedger — Prototype</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/lucide@latest/dist/umd/lucide.min.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=Inter:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --color-primary: #0f6b5c;
+        --color-primary-dark: #0b5347;
+        --color-primary-tint: #e6f1ef;
+        --color-secondary: #1f2937;
+        --color-accent: #d97706;
+        --color-accent-tint: #fef3e2;
+        --color-success: #15803d;
+        --color-success-tint: #e9f6ec;
+        --color-error: #b91c1c;
+        --color-error-tint: #fcebeb;
+        --color-background: #f7f7f5;
+        --color-border: #e4e1d8;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        background: var(--color-background);
+        color: var(--color-secondary);
+        font-family: "Inter", sans-serif;
+      }
+      h1,
+      h2,
+      h3,
+      h4,
+      .font-display {
+        font-family: "Manrope", sans-serif;
+      }
+      .wordmark {
+        font-family: "Manrope", sans-serif;
+        font-weight: 700;
+        color: var(--color-primary);
+        letter-spacing: -0.01em;
+      }
+      .btn-primary {
+        background: var(--color-primary);
+        color: #fff;
+        transition: background 0.15s ease;
+      }
+      .btn-primary:hover {
+        background: var(--color-primary-dark);
+      }
+      .btn-primary:disabled {
+        background: #9ca3af;
+        cursor: not-allowed;
+      }
+      .btn-secondary {
+        background: #fff;
+        color: var(--color-primary);
+        border: 1.5px solid var(--color-primary);
+        transition: all 0.15s ease;
+      }
+      .btn-secondary:hover {
+        background: var(--color-primary-tint);
+      }
+      .card {
+        background: #fff;
+        border: 1px solid var(--color-border);
+        border-radius: 14px;
+        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+      }
+      .input-field {
+        border: 1.5px solid var(--color-border);
+        border-radius: 10px;
+        padding: 10px 14px;
+        font-size: 0.95rem;
+        background: #fff;
+        transition:
+          border-color 0.15s ease,
+          box-shadow 0.15s ease;
+        width: 100%;
+      }
+      .input-field:focus {
+        outline: none;
+        border-color: var(--color-primary);
+        box-shadow: 0 0 0 3px var(--color-primary-tint);
+      }
+      .input-field.error {
+        border-color: var(--color-error);
+      }
+      .nav-shell a,
+      .nav-item {
+        transition:
+          background 0.15s ease,
+          color 0.15s ease;
+      }
+      #farmer-sidebar.collapsed {
+        width: 5rem;
+      }
+      #farmer-sidebar.collapsed .sidebar-label {
+        display: none;
+      }
+      #farmer-sidebar.collapsed .nav-item {
+        justify-content: center;
+      }
+      #farmer-sidebar.collapsed .px-6 {
+        justify-content: center;
+      }
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 3px 10px;
+        border-radius: 999px;
+        font-size: 0.78rem;
+        font-weight: 600;
+      }
+      .badge-amber {
+        background: var(--color-accent-tint);
+        color: var(--color-accent);
+      }
+      .badge-success {
+        background: var(--color-success-tint);
+        color: var(--color-success);
+      }
+      .badge-error {
+        background: var(--color-error-tint);
+        color: var(--color-error);
+      }
+      .badge-neutral {
+        background: #f1f0ec;
+        color: #57534e;
+      }
+      /* !important is required here: Tailwind's CDN build injects its own
+         stylesheet into <head> after this block, so utility classes like
+         `flex` used directly on a .screen/.shell element (e.g. view-staff-login)
+         tie on specificity with the rules below and win on source order alone,
+         forcing inactive screens to render. !important makes visibility
+         independent of Tailwind's load timing/order. */
+      .screen:not(.active) {
+        display: none !important;
+      }
+      .shell:not(.active) {
+        display: none !important;
+      }
+      /* No forced `display: block` here: several .screen elements also carry
+         Tailwind's `flex` utility class (e.g. view-staff-login) for centering.
+         `.screen.active` (two classes) has higher specificity than `.flex`
+         (one class), so forcing block here would always beat the utility
+         class regardless of Tailwind's load order. Divs are block by default,
+         so omitting this rule is safe for non-flex screens too. */
+      .shell.active {
+        display: flex;
+      }
+      @media print {
+        .screen:not(.active),
+        .shell:not(.active) {
+          display: none !important;
+        }
+      }
+      .assumption-marker {
+        border-left: 3px dashed #c7c2b4;
+        padding-left: 10px;
+      }
+      ::placeholder {
+        color: #9ca3af;
+      }
+      .focus-ring:focus-visible {
+        outline: 2px solid var(--color-primary);
+        outline-offset: 2px;
+      }
+      .stepper-dot {
+        width: 9px;
+        height: 9px;
+        border-radius: 50%;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        * {
+          transition: none !important;
+        }
+      }
+    </style>
+  </head>
+  <body class="text-[15px]">
+    <div id="app">
+      <!-- ============================================================ -->
+      <!-- VIEW 1: Staff/Admin Authentication (E.1 / REQ-FUNC-AUTH.1,5) -->
+      <!-- ============================================================ -->
+      <div
+        id="view-staff-login"
+        class="screen active min-h-screen flex items-center justify-center px-4"
+        data-req="REQ-FUNC-AUTH.1"
+      >
+        <div class="w-full max-w-md">
+          <div class="text-center mb-8">
+            <span class="wordmark text-2xl">LactoLedger</span>
+            <p class="text-sm text-gray-500 mt-2">
+              Collection Center Staff &amp; Admin sign in
+            </p>
+          </div>
+          <form
+            class="card p-8"
+            data-req="REQ-FUNC-AUTH.1"
+            onsubmit="
+              event.preventDefault();
+              navigateTo('view-intake', 'shell-staff');
+            "
+          >
+            <div
+              id="staff-login-error"
+              class="hidden badge-error rounded-lg px-4 py-3 text-sm mb-5 w-full block"
+            >
+              <div class="flex items-start gap-2">
+                <i
+                  data-lucide="alert-circle"
+                  class="w-4 h-4 mt-0.5 flex-shrink-0"
+                ></i>
+                <span>Invalid username or password. Please try again.</span>
+              </div>
+            </div>
+            <label class="block text-sm font-medium mb-1.5" for="staff-username"
+              >Username or mobile number</label
+            >
+            <input
+              id="staff-username"
+              class="input-field mb-4 focus-ring"
+              type="text"
+              placeholder="e.g. admin.kandy01"
+              data-req="REQ-FUNC-AUTH.1"
+            />
+
+            <label class="block text-sm font-medium mb-1.5" for="staff-password"
+              >Password</label
+            >
+            <input
+              id="staff-password"
+              class="input-field mb-2 focus-ring"
+              type="password"
+              placeholder="••••••••"
+              data-req="REQ-FUNC-AUTH.1"
+            />
+            <p class="text-xs text-gray-400 mb-5">
+              Your affiliated Collection Center is determined automatically from
+              your account — there is no center-selection step here.
+            </p>
+
+            <button
+              type="submit"
+              class="btn-primary w-full py-3 rounded-xl font-semibold focus-ring"
+              data-req="REQ-FUNC-AUTH.1"
+            >
+              Sign in
+            </button>
+
+            <div class="mt-6 pt-6 border-t border-gray-100 text-center">
+              <button
+                type="button"
+                onclick="navigateTo('view-farmer-login')"
+                class="text-sm text-gray-500 hover:text-[var(--color-primary)] underline"
+              >
+                Farmer? Go to the Farmer Portal instead →
+              </button>
+            </div>
+          </form>
+          <p class="text-center text-xs text-gray-400 mt-6">
+            <button
+              type="button"
+              onclick="navigateTo('view-aggregator', 'shell-aggregator')"
+              class="underline hover:text-gray-600"
+            >
+              Aggregator Management sign in
+            </button>
+          </p>
+        </div>
+      </div>
+
+      <!-- ============================================================ -->
+      <!-- VIEW 2: Farmer Portal Authentication (REQ-FUNC-AUTH.2) -->
+      <!-- ============================================================ -->
+      <div
+        id="view-farmer-login"
+        class="screen min-h-screen flex items-center justify-center px-4"
+        style="
+          background: linear-gradient(
+            180deg,
+            var(--color-primary-tint) 0%,
+            var(--color-background) 55%
+          );
+        "
+        data-req="REQ-FUNC-AUTH.2"
+      >
+        <div class="w-full max-w-md">
+          <div class="text-center mb-8">
+            <div
+              class="inline-flex items-center justify-center w-14 h-14 rounded-2xl mb-3"
+              style="background: var(--color-primary)"
+            >
+              <i data-lucide="milk" class="w-7 h-7 text-white"></i>
+            </div>
+            <h1 class="wordmark text-2xl">LactoLedger</h1>
+            <p class="text-sm mt-2" style="color: var(--color-primary-dark)">
+              Farmer Portal — check your receipts &amp; balance
+            </p>
+          </div>
+          <!-- Step 1: identifier entry -->
+          <form
+            id="farmer-login-step-identifier"
+            class="card p-8"
+            style="border-top: 4px solid var(--color-primary)"
+            data-req="REQ-FUNC-AUTH.2"
+            onsubmit="
+              event.preventDefault();
+              document.getElementById('farmer-login-otp-target').textContent =
+                document.getElementById('farmer-identifier').value;
+              document
+                .getElementById('farmer-login-step-identifier')
+                .classList.add('hidden');
+              document
+                .getElementById('farmer-login-step-otp')
+                .classList.remove('hidden');
+            "
+          >
+            <label
+              class="block text-sm font-medium mb-1.5"
+              for="farmer-identifier"
+              >Email or mobile number</label
+            >
+            <input
+              id="farmer-identifier"
+              class="input-field mb-2 focus-ring"
+              type="text"
+              placeholder="07X XXX XXXX or you@example.com"
+              data-req="REQ-FUNC-AUTH.2"
+            />
+
+            <button
+              type="submit"
+              class="w-full py-3 rounded-xl font-semibold mt-5 text-white focus-ring"
+              style="background: var(--color-primary)"
+              data-req="REQ-FUNC-AUTH.2"
+            >
+              Continue
+            </button>
+            <p class="text-xs text-gray-400 text-center mt-4">
+              Only available if you've registered a smartphone with your
+              Collection Center.
+            </p>
+          </form>
+
+          <!-- Step 2: OTP entry -->
+          <form
+            id="farmer-login-step-otp"
+            class="hidden card p-8"
+            style="border-top: 4px solid var(--color-primary)"
+            data-req="REQ-FUNC-AUTH.2"
+            onsubmit="
+              event.preventDefault();
+              navigateTo('view-portal-dashboard', 'shell-farmer');
+            "
+          >
+            <p class="text-sm text-gray-500 mb-4">
+              Code sent to
+              <span id="farmer-login-otp-target" class="font-semibold"></span>
+            </p>
+
+            <label class="block text-sm font-medium mb-1.5" for="farmer-otp"
+              >OTP</label
+            >
+            <input
+              id="farmer-otp"
+              class="input-field mb-2 focus-ring"
+              type="password"
+              placeholder="Enter code"
+              data-req="REQ-FUNC-AUTH.2"
+            />
+            <div
+              class="hidden badge-error rounded-lg px-3 py-2 text-xs mt-2 w-full block"
+            >
+              <i data-lucide="alert-circle" class="w-3.5 h-3.5 inline mr-1"></i
+              >Session expired or credentials invalid.
+            </div>
+
+            <button
+              type="submit"
+              class="w-full py-3 rounded-xl font-semibold mt-5 text-white focus-ring"
+              style="background: var(--color-primary)"
+              data-req="REQ-FUNC-AUTH.2"
+            >
+              Continue
+            </button>
+            <button
+              type="button"
+              onclick="
+                document
+                  .getElementById('farmer-login-step-otp')
+                  .classList.add('hidden');
+                document
+                  .getElementById('farmer-login-step-identifier')
+                  .classList.remove('hidden');
+              "
+              class="w-full py-2 rounded-xl font-semibold mt-2 text-sm text-gray-500 hover:text-[var(--color-primary)] focus-ring"
+            >
+              ← Back
+            </button>
+          </form>
+          <p class="text-center text-xs mt-6">
+            <button
+              type="button"
+              onclick="navigateTo('view-staff-login')"
+              class="underline text-gray-400 hover:text-gray-600"
+            >
+              Collection Center Staff/Admin? Sign in here →
+            </button>
+          </p>
+        </div>
+      </div>
+
+      <!-- ============================================================ -->
+      <!-- VIEW 11: 403 Forbidden -->
+      <!-- ============================================================ -->
+      <div
+        id="view-403"
+        class="screen min-h-screen flex items-center justify-center px-4"
+        data-req="REQ-FUNC-AUTH.3-REQ-FUNC-AUTH.6-REQ-FUNC-PORTAL.10"
+      >
+        <div class="text-center max-w-sm">
+          <div
+            class="inline-flex items-center justify-center w-16 h-16 rounded-2xl mb-5"
+            style="background: var(--color-error-tint)"
+          >
+            <i
+              data-lucide="shield-x"
+              class="w-8 h-8"
+              style="color: var(--color-error)"
+            ></i>
+          </div>
+          <h1 class="text-xl font-bold mb-2">Access denied</h1>
+          <div class="card p-4 mb-5 text-left">
+            <code class="text-xs text-gray-500 block leading-relaxed"
+              >{ "success": false,<br />&nbsp;&nbsp;"error": "Access Denied:
+              Insufficient privileges." }</code
+            >
+          </div>
+          <p class="text-sm text-gray-500 mb-6">
+            You don't have permission to view this resource. If you think this
+            is a mistake, contact your Collection Center Admin.
+          </p>
+          <button
+            onclick="navigateTo('view-staff-login')"
+            class="btn-primary px-6 py-2.5 rounded-xl font-semibold focus-ring"
+          >
+            Return to sign in
+          </button>
+        </div>
+      </div>
+
+      <!-- ============================================================ -->
+      <!-- VIEW 12: 404 Not Found -->
+      <!-- ============================================================ -->
+      <div
+        id="view-404"
+        class="screen min-h-screen flex items-center justify-center px-4"
+      >
+        <div class="text-center max-w-sm">
+          <div
+            class="inline-flex items-center justify-center w-16 h-16 rounded-2xl mb-5"
+            style="background: #f1f0ec"
+          >
+            <i data-lucide="search-x" class="w-8 h-8 text-gray-400"></i>
+          </div>
+          <h1 class="text-xl font-bold mb-2">Page not found</h1>
+          <p class="text-sm text-gray-500 mb-6">
+            The page you're looking for doesn't exist or may have moved.
+          </p>
+          <button
+            onclick="navigateTo('view-staff-login')"
+            class="btn-primary px-6 py-2.5 rounded-xl font-semibold focus-ring"
+          >
+            Return to sign in
+          </button>
+        </div>
+      </div>
+
+      <!-- ============================================================ -->
+      <!-- STAFF/ADMIN SHELL — wraps views 3,4,5,6 -->
+      <!-- Inferred Addition: persistent nav shell, implied by SRS §4.1 but not itself a routed view -->
+      <!-- ============================================================ -->
+      <div id="shell-staff" class="shell min-h-screen">
+        <aside
+          class="w-64 flex-shrink-0 min-h-screen flex flex-col"
+          style="background: var(--color-secondary)"
+        >
+          <!-- ASSUMPTION (TBD-07 / REQ-FUNC-AUTH.6): whether "Collection Center Staff" and
+         "Collection Center Admin" carry distinct permission sets is an open item in the
+         SRS's own TBD register. This prototype defaults to showing all Staff/Admin actions
+         to any authenticated Staff/Admin user (no permission-gated nav items), flagged here
+         rather than silently assuming a split exists. -->
+          <div class="px-6 py-6 border-b border-white/10">
+            <span class="wordmark text-xl" style="color: #fff"
+              >LactoLedger</span
+            >
+            <p class="text-xs text-white/50 mt-1">Kandy Collection Center</p>
+          </div>
+          <nav class="flex-1 px-3 py-4 space-y-1">
+            <button
+              onclick="navigateTo('view-intake', 'shell-staff')"
+              data-nav-active="view-intake"
+              class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-white/90 text-sm font-medium hover:bg-white/10 bg-white/10 focus-ring"
+            >
+              <i data-lucide="droplets" class="w-4 h-4"></i> Milk Intake
+            </button>
+            <button
+              onclick="navigateTo('view-farmers', 'shell-staff')"
+              data-nav-active="view-farmers"
+              class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-white/90 text-sm font-medium hover:bg-white/10 focus-ring"
+            >
+              <i data-lucide="users" class="w-4 h-4"></i> Farmers &amp; Centers
+            </button>
+            <button
+              onclick="navigateTo('view-disbursements', 'shell-staff')"
+              data-nav-active="view-disbursements"
+              class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-white/90 text-sm font-medium hover:bg-white/10 focus-ring"
+            >
+              <i data-lucide="banknote" class="w-4 h-4"></i> Disbursements
+            </button>
+            <button
+              onclick="navigateTo('view-inquiries', 'shell-staff')"
+              data-nav-active="view-inquiries"
+              class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-white/90 text-sm font-medium hover:bg-white/10 focus-ring"
+            >
+              <i data-lucide="message-circle-question" class="w-4 h-4"></i>
+              Inquiries
+              <span
+                class="ml-auto badge badge-amber !bg-white/20 !text-white text-[10px]"
+                >3</span
+              >
+            </button>
+            <button
+              onclick="navigateTo('view-profile-staff', 'shell-staff')"
+              data-nav-active="view-profile-staff"
+              class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-white/90 text-sm font-medium hover:bg-white/10 focus-ring"
+            >
+              <i data-lucide="user-circle" class="w-4 h-4"></i> My Profile
+            </button>
+          </nav>
+          <div class="px-3 py-4 border-t border-white/10">
+            <button
+              onclick="navigateTo('view-staff-login')"
+              class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-white/60 text-sm hover:bg-white/10 focus-ring"
+            >
+              <i data-lucide="log-out" class="w-4 h-4"></i> Sign out
+            </button>
+          </div>
+        </aside>
+
+        <main class="flex-1 min-h-screen overflow-y-auto">
+          <!-- VIEW 3: Milk Intake Entry (E.2 / REQ-FUNC-PRICE.1-8) -->
+          <!-- Landing view after Staff/Admin login: not stated in SRS §4.1, defaulted here since
+         intake recording is the highest-frequency daily action per Component 3. -->
+          <div data-staff-view="view-intake" class="p-8 max-w-3xl">
+            <h1 class="text-2xl font-bold mb-1">Record milk intake</h1>
+            <p class="text-sm text-gray-500 mb-6">
+              Enter today's delivery details for a registered Farmer.
+            </p>
+
+            <form
+              class="card p-6"
+              data-req="REQ-FUNC-PRICE.1 REQ-FUNC-PRICE.7"
+              onsubmit="
+                event.preventDefault();
+                document
+                  .getElementById('intake-queued')
+                  .classList.remove('hidden');
+              "
+            >
+              <label class="block text-sm font-medium mb-1.5">Farmer</label>
+              <div class="relative mb-5">
+                <i
+                  data-lucide="search"
+                  class="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400"
+                ></i>
+                <input
+                  class="input-field pl-10 focus-ring"
+                  type="text"
+                  placeholder="Search by Farmer ID or mobile number"
+                  data-req="REQ-FUNC-PRICE.1"
+                />
+              </div>
+
+              <div class="grid grid-cols-2 gap-4 mb-1">
+                <div>
+                  <label class="block text-sm font-medium mb-1.5"
+                    >Volume (liters)</label
+                  >
+                  <input
+                    class="input-field focus-ring"
+                    type="number"
+                    step="0.1"
+                    placeholder="e.g. 12.5"
+                    data-req="REQ-FUNC-PRICE.1"
+                  />
+                </div>
+                <div>
+                  <label
+                    class="flex items-center gap-1.5 text-sm font-medium mb-1.5"
+                  >
+                    LR / CLR
+                    <i data-lucide="info" class="w-3.5 h-3.5 text-gray-400"></i>
+                  </label>
+                  <input
+                    class="input-field focus-ring"
+                    type="number"
+                    step="0.01"
+                    placeholder="e.g. 28.4"
+                    data-req="REQ-FUNC-PRICE.2"
+                  />
+                </div>
+              </div>
+              <!-- ASSUMPTION (TBD-01 / REQ-FUNC-PRICE.2): whether the Proposal's "LR" is already a
+             Corrected Lactometer Reading (CLR) is an open item in the SRS's own TBD register.
+             The field is labeled "LR / CLR" with this inline note rather than silently resolving it. -->
+              <p class="assumption-marker text-xs text-gray-400 mb-5">
+                LR/CLR: it's currently unconfirmed whether the raw Lactometer
+                Reading requires a separate temperature-correction step before
+                this value is used (SRS Appendix G, TBD-01). Enter the reading
+                as currently collected.
+              </p>
+
+              <div class="mb-5">
+                <label class="block text-sm font-medium mb-1.5"
+                  >Fat% (Gerber test result)</label
+                >
+                <input
+                  class="input-field focus-ring w-1/2"
+                  type="number"
+                  step="0.01"
+                  placeholder="e.g. 4.2"
+                  data-req="REQ-FUNC-PRICE.1"
+                />
+              </div>
+
+              <div
+                class="input-field mb-1 !bg-gray-50 !border-dashed"
+                style="cursor: default"
+              >
+                <div
+                  class="flex items-center justify-between text-xs font-semibold text-gray-400 mb-2 uppercase tracking-wide"
+                >
+                  <span>Computed preview</span>
+                  <span class="badge badge-neutral"
+                    >Preview only — not authoritative</span
+                  >
+                </div>
+                <div class="grid grid-cols-3 gap-3 text-center">
+                  <div>
+                    <p
+                      class="text-lg font-bold"
+                      style="font-family: &quot;Manrope&quot;, sans-serif"
+                    >
+                      —
+                    </p>
+                    <p class="text-[11px] text-gray-400">NF</p>
+                  </div>
+                  <div>
+                    <p
+                      class="text-lg font-bold"
+                      style="font-family: &quot;Manrope&quot;, sans-serif"
+                    >
+                      —
+                    </p>
+                    <p class="text-[11px] text-gray-400">SNF</p>
+                  </div>
+                  <div>
+                    <p
+                      class="text-lg font-bold"
+                      style="font-family: &quot;Manrope&quot;, sans-serif"
+                    >
+                      LKR —
+                    </p>
+                    <p class="text-[11px] text-gray-400">Est. payout</p>
+                  </div>
+                </div>
+              </div>
+              <!-- Per knowledge_base.md §6d (DRY rule): the pricing engine must live in exactly one
+             backend module and must never be duplicated client-side. This preview area is
+             explicitly marked non-authoritative rather than reimplementing Rules 1-3 in JS. -->
+              <p class="text-xs text-gray-400 mb-6">
+                Final values are calculated server-side by the Pricing Engine on
+                submit.
+              </p>
+
+              <div
+                id="intake-queued"
+                class="hidden badge-amber rounded-lg px-4 py-2.5 text-sm mb-5 w-full flex items-center gap-2"
+              >
+                <i data-lucide="clock" class="w-4 h-4"></i> Queued — will sync
+                when connection is available
+              </div>
+
+              <button
+                type="submit"
+                class="btn-primary px-6 py-3 rounded-xl font-semibold focus-ring"
+                data-req="REQ-FUNC-PRICE.7"
+              >
+                Record intake
+              </button>
+            </form>
+          </div>
+
+          <!-- VIEW 4: Farmer & Collection Center Management (E.3 / REQ-FUNC-FARMCC.1-8) -->
+          <div data-staff-view="view-farmers" class="hidden p-8">
+            <h1 class="text-2xl font-bold mb-1">
+              Farmers &amp; Collection Centers
+            </h1>
+            <p class="text-sm text-gray-500 mb-6">
+              Manage Farmer registrations and Collection Center records.
+            </p>
+
+            <div class="flex gap-1 mb-6 border-b border-gray-200">
+              <button
+                onclick="
+                  document
+                    .getElementById('tab-farmers')
+                    .classList.remove('hidden');
+                  document
+                    .getElementById('tab-centers')
+                    .classList.add('hidden');
+                  this.classList.add('border-b-2');
+                  this.nextElementSibling.classList.remove('border-b-2');
+                "
+                class="px-4 py-2.5 text-sm font-semibold"
+                style="
+                  border-color: var(--color-primary);
+                  color: var(--color-primary);
+                "
+              >
+                Farmers
+              </button>
+              <button
+                onclick="
+                  document
+                    .getElementById('tab-centers')
+                    .classList.remove('hidden');
+                  document
+                    .getElementById('tab-farmers')
+                    .classList.add('hidden');
+                  this.classList.add('border-b-2');
+                  this.previousElementSibling.classList.remove('border-b-2');
+                "
+                class="px-4 py-2.5 text-sm font-semibold text-gray-400 hover:text-gray-600"
+              >
+                Collection Centers
+              </button>
+            </div>
+
+            <div id="tab-farmers">
+              <div class="flex items-center justify-between mb-4">
+                <div class="relative w-72">
+                  <i
+                    data-lucide="search"
+                    class="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400"
+                  ></i>
+                  <input
+                    class="input-field pl-10 focus-ring !py-2"
+                    type="text"
+                    placeholder="Search farmers…"
+                  />
+                </div>
+                <button
+                  onclick="
+                    document
+                      .getElementById('farmer-register-modal')
+                      .classList.remove('hidden')
+                  "
+                  class="btn-primary px-4 py-2.5 rounded-xl font-semibold text-sm flex items-center gap-2 focus-ring"
+                  data-req="REQ-FUNC-FARMCC.1"
+                >
+                  <i data-lucide="user-plus" class="w-4 h-4"></i> Register new
+                  Farmer
+                </button>
+              </div>
+
+              <div class="card overflow-hidden">
+                <table class="w-full text-sm">
+                  <thead>
+                    <tr
+                      class="bg-gray-50 text-left text-xs text-gray-500 uppercase tracking-wide"
+                    >
+                      <th class="px-5 py-3 font-semibold">Farmer</th>
+                      <th class="px-5 py-3 font-semibold">Mobile</th>
+                      <th class="px-5 py-3 font-semibold">Phone type</th>
+                      <th class="px-5 py-3 font-semibold">Ledger balance</th>
+                      <th class="px-5 py-3 font-semibold">
+                        Disbursement eligibility
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody
+                    class="divide-y divide-gray-100"
+                    data-req="REQ-FUNC-FARMCC.3"
+                  >
+                    <tr class="hover:bg-gray-50">
+                      <td class="px-5 py-3.5 font-medium">K.M. Sunil Perera</td>
+                      <td class="px-5 py-3.5 text-gray-500">077 214 8890</td>
+                      <td class="px-5 py-3.5">
+                        <span class="badge badge-neutral"
+                          ><i data-lucide="smartphone" class="w-3 h-3"></i
+                          >Smartphone</span
+                        >
+                      </td>
+                      <td class="px-5 py-3.5">LKR 42,880.00</td>
+                      <td class="px-5 py-3.5">
+                        <span class="badge badge-success"
+                          ><i data-lucide="landmark" class="w-3 h-3"></i
+                          >Bank</span
+                        >
+                      </td>
+                    </tr>
+                    <tr class="hover:bg-gray-50">
+                      <td class="px-5 py-3.5 font-medium">
+                        W.A. Nimal Bandara
+                      </td>
+                      <td class="px-5 py-3.5 text-gray-500">071 556 2214</td>
+                      <td class="px-5 py-3.5">
+                        <span class="badge badge-neutral"
+                          ><i data-lucide="phone" class="w-3 h-3"></i>Feature
+                          phone</span
+                        >
+                      </td>
+                      <td class="px-5 py-3.5">LKR 18,340.00</td>
+                      <td class="px-5 py-3.5">
+                        <span class="badge badge-amber"
+                          ><i data-lucide="banknote" class="w-3 h-3"></i>Cash
+                          only</span
+                        >
+                      </td>
+                    </tr>
+                    <tr class="hover:bg-gray-50">
+                      <td class="px-5 py-3.5 font-medium">
+                        R.M. Chandrika Silva
+                      </td>
+                      <td class="px-5 py-3.5 text-gray-500">076 902 3341</td>
+                      <td class="px-5 py-3.5">
+                        <span class="badge badge-neutral"
+                          ><i data-lucide="smartphone" class="w-3 h-3"></i
+                          >Smartphone</span
+                        >
+                      </td>
+                      <td class="px-5 py-3.5">LKR 61,120.00</td>
+                      <td class="px-5 py-3.5">
+                        <span class="badge badge-success"
+                          ><i data-lucide="landmark" class="w-3 h-3"></i
+                          >Bank</span
+                        >
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div id="tab-centers" class="hidden">
+              <div class="flex items-center justify-end mb-4">
+                <button
+                  class="btn-primary px-4 py-2.5 rounded-xl font-semibold text-sm flex items-center gap-2 focus-ring"
+                  data-req="REQ-FUNC-FARMCC.4"
+                >
+                  <i data-lucide="plus" class="w-4 h-4"></i> Register new Center
+                </button>
+              </div>
+              <div class="card overflow-hidden">
+                <table class="w-full text-sm">
+                  <thead>
+                    <tr
+                      class="bg-gray-50 text-left text-xs text-gray-500 uppercase tracking-wide"
+                    >
+                      <th class="px-5 py-3 font-semibold">Center name</th>
+                      <th class="px-5 py-3 font-semibold">Region</th>
+                      <th class="px-5 py-3 font-semibold">
+                        Affiliated Staff/Admin
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-gray-100">
+                    <tr class="hover:bg-gray-50">
+                      <td class="px-5 py-3.5 font-medium">Kandy Central</td>
+                      <td class="px-5 py-3.5 text-gray-500">
+                        Central Province
+                      </td>
+                      <td class="px-5 py-3.5 text-gray-500">4 accounts</td>
+                    </tr>
+                    <tr class="hover:bg-gray-50">
+                      <td class="px-5 py-3.5 font-medium">Nuwara Eliya East</td>
+                      <td class="px-5 py-3.5 text-gray-500">
+                        Central Province
+                      </td>
+                      <td class="px-5 py-3.5 text-gray-500">2 accounts</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <!-- Register Farmer modal -->
+          <div
+            id="farmer-register-modal"
+            class="hidden fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4"
+          >
+            <div class="card w-full max-w-lg p-6 max-h-[90vh] overflow-y-auto">
+              <div class="flex items-center justify-between mb-5">
+                <h2 class="text-lg font-bold">Register new Farmer</h2>
+                <button
+                  onclick="
+                    document
+                      .getElementById('farmer-register-modal')
+                      .classList.add('hidden')
+                  "
+                  class="text-gray-400 hover:text-gray-600 focus-ring"
+                >
+                  <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+              </div>
+              <form
+                data-req="REQ-FUNC-FARMCC.1 REQ-FUNC-FARMCC.2"
+                onsubmit="
+                  event.preventDefault();
+                  document
+                    .getElementById('farmer-register-modal')
+                    .classList.add('hidden');
+                "
+              >
+                <label class="block text-sm font-medium mb-1.5"
+                  >Mobile number
+                  <span style="color: var(--color-error)">*</span></label
+                >
+                <input
+                  class="input-field mb-4 focus-ring"
+                  type="tel"
+                  placeholder="07X XXX XXXX"
+                  required
+                  data-req="REQ-FUNC-FARMCC.1"
+                />
+
+                <label class="block text-sm font-medium mb-1.5"
+                  >Phone type
+                  <span style="color: var(--color-error)">*</span></label
+                >
+                <div class="flex gap-3 mb-4">
+                  <label
+                    class="flex-1 border rounded-xl px-4 py-3 flex items-center gap-2 cursor-pointer"
+                    style="border-color: var(--color-border)"
+                    ><input type="radio" name="phone-type" checked /> Feature
+                    phone</label
+                  >
+                  <label
+                    class="flex-1 border rounded-xl px-4 py-3 flex items-center gap-2 cursor-pointer"
+                    style="border-color: var(--color-border)"
+                    ><input type="radio" name="phone-type" /> Smartphone</label
+                  >
+                </div>
+
+                <div
+                  class="badge-amber rounded-lg px-4 py-3 text-sm mb-4 flex items-start gap-2 w-full"
+                  data-req="REQ-FUNC-PDPA.2"
+                >
+                  <input
+                    type="checkbox"
+                    required
+                    class="mt-0.5"
+                    id="consent-check"
+                  />
+                  <label for="consent-check" class="text-xs leading-relaxed"
+                    >Physical signature consent captured and logged with today's
+                    date/time. Registration cannot be completed without
+                    this.</label
+                  >
+                </div>
+
+                <label class="flex items-center gap-2 text-sm font-medium mb-3">
+                  <input
+                    type="checkbox"
+                    id="bank-toggle"
+                    onchange="
+                      document
+                        .getElementById('bank-fields')
+                        .classList.toggle('hidden', !this.checked)
+                    "
+                  />
+                  This Farmer has bank details on file
+                </label>
+                <div
+                  id="bank-fields"
+                  class="hidden space-y-3 mb-4 pl-1 border-l-2"
+                  style="border-color: var(--color-border)"
+                >
+                  <input
+                    class="input-field focus-ring"
+                    type="text"
+                    placeholder="Bank name"
+                    data-req="REQ-FUNC-FARMCC.3"
+                  />
+                  <input
+                    class="input-field focus-ring"
+                    type="text"
+                    placeholder="Account number"
+                    data-req="REQ-FUNC-FARMCC.3"
+                  />
+                  <input
+                    class="input-field focus-ring"
+                    type="text"
+                    placeholder="Account holder name"
+                    data-req="REQ-FUNC-FARMCC.3"
+                  />
+                </div>
+
+                <button
+                  type="submit"
+                  class="btn-primary w-full py-3 rounded-xl font-semibold focus-ring mt-2"
+                >
+                  Register Farmer
+                </button>
+              </form>
+            </div>
+          </div>
+
+          <!-- VIEW 5: Disbursement Management (E.4 / REQ-FUNC-DISB.1-11) -->
+          <div data-staff-view="view-disbursements" class="hidden p-8">
+            <div class="flex items-center justify-between mb-1">
+              <h1 class="text-2xl font-bold">Disbursements</h1>
+              <button
+                onclick="
+                  document
+                    .getElementById('disb-modal')
+                    .classList.remove('hidden')
+                "
+                class="btn-primary px-4 py-2.5 rounded-xl font-semibold text-sm flex items-center gap-2 focus-ring"
+                data-req="REQ-FUNC-DISB.1"
+              >
+                <i data-lucide="plus" class="w-4 h-4"></i> Initiate Disbursement
+              </button>
+            </div>
+            <p class="text-sm text-gray-500 mb-5">
+              Track payments from initiation through confirmation.
+            </p>
+
+            <div class="flex gap-2 mb-5">
+              <button
+                class="px-3 py-1.5 rounded-full text-xs font-semibold"
+                style="
+                  background: var(--color-primary-tint);
+                  color: var(--color-primary);
+                "
+              >
+                All
+              </button>
+              <button
+                class="px-3 py-1.5 rounded-full text-xs font-semibold text-gray-500 hover:bg-gray-100"
+              >
+                Bank
+              </button>
+              <button
+                class="px-3 py-1.5 rounded-full text-xs font-semibold text-gray-500 hover:bg-gray-100"
+              >
+                Cash
+              </button>
+            </div>
+
+            <div class="space-y-3" data-req="REQ-FUNC-DISB.6 REQ-FUNC-DISB.10">
+              <!-- Disbursement row: CONFIRMED -->
+              <div class="card p-5">
+                <div class="flex items-start justify-between mb-3">
+                  <div>
+                    <p class="font-semibold">
+                      K.M. Sunil Perera
+                      <span class="text-gray-400 font-normal text-sm"
+                        >· DISB-0231</span
+                      >
+                    </p>
+                    <p class="text-sm text-gray-500">
+                      LKR 42,880.00 · Bank transfer
+                    </p>
+                  </div>
+                  <span class="badge badge-success"
+                    ><i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i
+                    >CONFIRMED</span
+                  >
+                </div>
+                <div class="flex items-center gap-2 mb-3">
+                  <div
+                    class="stepper-dot"
+                    style="background: var(--color-success)"
+                  ></div>
+                  <div
+                    class="h-0.5 w-8"
+                    style="background: var(--color-success)"
+                  ></div>
+                  <div
+                    class="stepper-dot"
+                    style="background: var(--color-success)"
+                  ></div>
+                  <div
+                    class="h-0.5 w-8"
+                    style="background: var(--color-success)"
+                  ></div>
+                  <div
+                    class="stepper-dot"
+                    style="background: var(--color-success)"
+                  ></div>
+                  <span class="text-[11px] text-gray-400 ml-2"
+                    >INITIATED → PROOF_UPLOADED → CONFIRMED</span
+                  >
+                </div>
+                <button
+                  onclick="this.nextElementSibling.classList.toggle('hidden')"
+                  class="text-xs font-semibold flex items-center gap-1"
+                  style="color: var(--color-primary)"
+                >
+                  <i data-lucide="chevron-down" class="w-3.5 h-3.5"></i>Audit
+                  trail
+                </button>
+                <div
+                  class="hidden mt-3 pt-3 border-t border-gray-100 text-xs text-gray-500 space-y-1"
+                  data-req="REQ-FUNC-DISB.10"
+                >
+                  <p>Initiated by A. Fernando — 2026-07-29 09:14</p>
+                  <p>Proof of Payment uploaded — 2026-07-29 09:16</p>
+                  <p>Confirmed — 2026-07-29 09:20</p>
+                </div>
+              </div>
+
+              <!-- Disbursement row: DISPUTED -->
+              <div class="card p-5">
+                <div class="flex items-start justify-between mb-3">
+                  <div>
+                    <p class="font-semibold">
+                      W.A. Nimal Bandara
+                      <span class="text-gray-400 font-normal text-sm"
+                        >· DISB-0232</span
+                      >
+                    </p>
+                    <p class="text-sm text-gray-500">LKR 18,340.00 · Cash</p>
+                  </div>
+                  <span class="badge badge-error"
+                    ><i data-lucide="alert-triangle" class="w-3.5 h-3.5"></i
+                    >DISPUTED</span
+                  >
+                </div>
+                <div class="flex items-center gap-2 mb-3">
+                  <div
+                    class="stepper-dot"
+                    style="background: var(--color-success)"
+                  ></div>
+                  <div
+                    class="h-0.5 w-8"
+                    style="background: var(--color-success)"
+                  ></div>
+                  <div
+                    class="stepper-dot"
+                    style="background: var(--color-success)"
+                  ></div>
+                  <div
+                    class="h-0.5 w-8"
+                    style="background: var(--color-error)"
+                  ></div>
+                  <div
+                    class="stepper-dot"
+                    style="background: var(--color-error)"
+                  ></div>
+                  <span class="text-[11px] text-gray-400 ml-2"
+                    >Flagged by Farmer via SMS reply</span
+                  >
+                </div>
+                <!-- ASSUMPTION (TBD-03 / REQ-FUNC-DISB.8): whether a Reversal requires a second,
+               supervisor-level approver above the initiating Admin is an open item in the
+               SRS's own TBD register. This prototype builds the currently-adopted
+               self-approved Reversal flow (single click, no second-approver step) — a
+               second-approver step may be added later per knowledge_base.md §4. -->
+                <div class="flex gap-2">
+                  <button
+                    class="btn-secondary text-xs font-semibold px-3 py-1.5 rounded-lg focus-ring"
+                    data-req="REQ-FUNC-DISB.9"
+                  >
+                    Create Reversal
+                  </button>
+                  <button
+                    onclick="
+                      this.parentElement.nextElementSibling.classList.toggle(
+                        'hidden',
+                      )
+                    "
+                    class="text-xs font-semibold flex items-center gap-1 ml-auto"
+                    style="color: var(--color-primary)"
+                  >
+                    <i data-lucide="chevron-down" class="w-3.5 h-3.5"></i>Audit
+                    trail
+                  </button>
+                </div>
+                <div
+                  class="hidden mt-3 pt-3 border-t border-gray-100 text-xs text-gray-500 space-y-1"
+                  data-req="REQ-FUNC-DISB.10"
+                >
+                  <p>Initiated by A. Fernando — 2026-07-28 14:02</p>
+                  <p>
+                    Marked Disputed — reason: "Amount received did not match
+                    record" — 2026-07-29 08:10
+                  </p>
+                </div>
+              </div>
+
+              <!-- Disbursement row: INITIATED, needs Proof of Payment -->
+              <div class="card p-5">
+                <div class="flex items-start justify-between mb-3">
+                  <div>
+                    <p class="font-semibold">
+                      R.M. Chandrika Silva
+                      <span class="text-gray-400 font-normal text-sm"
+                        >· DISB-0233</span
+                      >
+                    </p>
+                    <p class="text-sm text-gray-500">
+                      LKR 61,120.00 · Bank transfer
+                    </p>
+                  </div>
+                  <span class="badge badge-amber"
+                    ><i data-lucide="clock" class="w-3.5 h-3.5"></i
+                    >INITIATED</span
+                  >
+                </div>
+                <div class="flex items-center gap-2 mb-3">
+                  <div
+                    class="stepper-dot"
+                    style="background: var(--color-accent)"
+                  ></div>
+                  <div class="h-0.5 w-8 bg-gray-200"></div>
+                  <div class="stepper-dot bg-gray-200"></div>
+                  <div class="h-0.5 w-8 bg-gray-200"></div>
+                  <div class="stepper-dot bg-gray-200"></div>
+                </div>
+                <button
+                  class="btn-primary text-xs font-semibold px-3 py-1.5 rounded-lg focus-ring flex items-center gap-1.5"
+                  data-req="REQ-FUNC-DISB.5"
+                >
+                  <i data-lucide="upload" class="w-3.5 h-3.5"></i>Upload Proof
+                  of Payment (required)
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Initiate Disbursement modal -->
+          <div
+            id="disb-modal"
+            class="hidden fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4"
+          >
+            <div class="card w-full max-w-lg p-6">
+              <div class="flex items-center justify-between mb-5">
+                <h2 class="text-lg font-bold">Initiate Disbursement</h2>
+                <button
+                  onclick="
+                    document
+                      .getElementById('disb-modal')
+                      .classList.add('hidden')
+                  "
+                  class="text-gray-400 hover:text-gray-600 focus-ring"
+                >
+                  <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+              </div>
+              <form
+                data-req="REQ-FUNC-DISB.1 REQ-FUNC-DISB.5"
+                onsubmit="
+                  event.preventDefault();
+                  document.getElementById('disb-modal').classList.add('hidden');
+                "
+              >
+                <label class="block text-sm font-medium mb-1.5">Farmer</label>
+                <input
+                  class="input-field mb-4 focus-ring"
+                  type="text"
+                  placeholder="Search Farmer…"
+                />
+
+                <label class="block text-sm font-medium mb-1.5">Amount</label>
+                <input
+                  class="input-field mb-4 focus-ring"
+                  type="number"
+                  placeholder="LKR"
+                />
+
+                <label class="block text-sm font-medium mb-1.5">Method</label>
+                <div class="flex gap-3 mb-4">
+                  <label
+                    class="flex-1 border rounded-xl px-4 py-3 flex items-center gap-2 cursor-pointer"
+                    style="border-color: var(--color-border)"
+                    ><input type="radio" name="disb-method" checked /> Bank
+                    <span class="text-xs text-gray-400 ml-auto"
+                      >(only if on file)</span
+                    ></label
+                  >
+                  <label
+                    class="flex-1 border rounded-xl px-4 py-3 flex items-center gap-2 cursor-pointer"
+                    style="border-color: var(--color-border)"
+                    ><input type="radio" name="disb-method" /> Cash</label
+                  >
+                </div>
+
+                <label class="block text-sm font-medium mb-1.5"
+                  >Proof of Payment
+                  <span style="color: var(--color-error)">*</span></label
+                >
+                <div
+                  class="border-2 border-dashed rounded-xl p-6 text-center text-sm text-gray-400 mb-5"
+                  style="border-color: var(--color-border)"
+                >
+                  <i
+                    data-lucide="upload-cloud"
+                    class="w-6 h-6 mx-auto mb-2"
+                  ></i>
+                  Upload photo or file — required, no skip option
+                </div>
+
+                <button
+                  type="submit"
+                  class="btn-primary w-full py-3 rounded-xl font-semibold focus-ring"
+                >
+                  Initiate Disbursement
+                </button>
+              </form>
+            </div>
+          </div>
+
+          <!-- VIEW 6: Inquiry Inbox (REQ-FUNC-PORTAL.7-8) -->
+          <div data-staff-view="view-inquiries" class="hidden p-8 max-w-2xl">
+            <h1 class="text-2xl font-bold mb-1">Inquiries</h1>
+            <div
+              class="badge badge-neutral mb-5"
+              data-req="REQ-FUNC-AUTH.3 REQ-FUNC-PORTAL.7"
+            >
+              <i data-lucide="map-pin" class="w-3.5 h-3.5"></i>Collection
+              Center: Kandy Central
+            </div>
+
+            <div class="space-y-3">
+              <div class="card p-5">
+                <div class="flex items-center justify-between mb-2">
+                  <p class="font-semibold text-sm">R.M. Chandrika Silva</p>
+                  <span class="badge badge-amber">OPEN</span>
+                </div>
+                <p class="text-sm text-gray-600 mb-3">
+                  "My last SMS receipt didn't arrive — can you confirm the
+                  amount for Tuesday's delivery?"
+                </p>
+                <p class="text-xs text-gray-400 mb-4">
+                  Submitted 2026-07-30 07:42
+                </p>
+                <textarea
+                  class="input-field focus-ring text-sm mb-2"
+                  rows="2"
+                  placeholder="Type your reply…"
+                  data-req="REQ-FUNC-PORTAL.8"
+                ></textarea>
+                <div class="flex items-center justify-between">
+                  <p class="text-xs text-gray-400 flex items-center gap-1">
+                    <i data-lucide="message-square" class="w-3 h-3"></i>Reply
+                    will be sent via SMS
+                  </p>
+                  <button
+                    class="btn-primary px-4 py-1.5 rounded-lg text-sm font-semibold focus-ring"
+                  >
+                    Send reply
+                  </button>
+                </div>
+              </div>
+
+              <div class="card p-5 opacity-70">
+                <div class="flex items-center justify-between mb-2">
+                  <p class="font-semibold text-sm">W.A. Nimal Bandara</p>
+                  <span class="badge badge-success">REPLIED</span>
+                </div>
+                <p class="text-sm text-gray-600">
+                  "When will the disputed disbursement be corrected?"
+                </p>
+                <p class="text-xs text-gray-400 mt-1">
+                  Submitted 2026-07-29 16:03 · Replied 2026-07-29 17:20
+                </p>
+              </div>
+            </div>
+            <!-- ASSUMPTION (TBD-17): Inquiry status enum values default to OPEN / REPLIED / CLOSED,
+           per SRS Appendix G, TBD-17 — knowledge_base.md lists "status" without enumerating values. -->
+          </div>
+
+          <!-- VIEW: Staff/Admin My Profile -->
+          <div data-staff-view="view-profile-staff" class="hidden p-8 max-w-xl">
+            <div class="flex items-center justify-between mb-1">
+              <h1 class="text-2xl font-bold">My Profile</h1>
+              <button
+                id="staff-profile-edit-btn"
+                onclick="
+                  document
+                    .getElementById('staff-profile-view')
+                    .classList.add('hidden');
+                  document
+                    .getElementById('staff-profile-edit')
+                    .classList.remove('hidden');
+                  this.classList.add('hidden');
+                "
+                class="btn-secondary px-4 py-2 rounded-xl font-semibold text-sm focus-ring"
+              >
+                Edit
+              </button>
+            </div>
+            <p class="text-sm text-gray-500 mb-6">Your own account details.</p>
+
+            <div id="staff-profile-view" class="card p-6 space-y-4">
+              <div>
+                <p class="text-xs text-gray-400 uppercase tracking-wide mb-1">
+                  Name
+                </p>
+                <p id="staff-profile-name-view" class="font-medium">
+                  A. Fernando
+                </p>
+              </div>
+              <div>
+                <p class="text-xs text-gray-400 uppercase tracking-wide mb-1">
+                  Username / mobile number
+                </p>
+                <p id="staff-profile-username-view" class="font-medium">
+                  admin.kandy01
+                </p>
+              </div>
+              <div>
+                <p class="text-xs text-gray-400 uppercase tracking-wide mb-1">
+                  Role
+                </p>
+                <p id="staff-profile-role-view" class="font-medium">
+                  Collection Center Admin
+                </p>
+              </div>
+              <div>
+                <p class="text-xs text-gray-400 uppercase tracking-wide mb-1">
+                  Affiliated Collection Center
+                </p>
+                <p id="staff-profile-center-view" class="font-medium">
+                  Kandy Central
+                </p>
+              </div>
+            </div>
+
+            <form
+              id="staff-profile-edit"
+              class="hidden card p-6"
+              onsubmit="
+                event.preventDefault();
+                document.getElementById('staff-profile-name-view').textContent =
+                  document.getElementById('staff-profile-name-input').value;
+                document.getElementById(
+                  'staff-profile-username-view',
+                ).textContent = document.getElementById(
+                  'staff-profile-username-input',
+                ).value;
+                document
+                  .getElementById('staff-profile-edit')
+                  .classList.add('hidden');
+                document
+                  .getElementById('staff-profile-view')
+                  .classList.remove('hidden');
+                document
+                  .getElementById('staff-profile-edit-btn')
+                  .classList.remove('hidden');
+              "
+            >
+              <label class="block text-sm font-medium mb-1.5">Name</label>
+              <input
+                id="staff-profile-name-input"
+                class="input-field mb-4 focus-ring"
+                type="text"
+                value="A. Fernando"
+              />
+
+              <label class="block text-sm font-medium mb-1.5"
+                >Username / mobile number</label
+              >
+              <input
+                id="staff-profile-username-input"
+                class="input-field mb-4 focus-ring"
+                type="text"
+                value="admin.kandy01"
+              />
+
+              <label class="block text-sm font-medium mb-1.5">Role</label>
+              <input
+                class="input-field mb-4 focus-ring"
+                type="text"
+                value="Collection Center Admin"
+                disabled
+              />
+              <p class="text-xs text-gray-400 -mt-3 mb-4">
+                Role is assigned by an Admin and can't be self-edited.
+              </p>
+
+              <label class="block text-sm font-medium mb-1.5"
+                >Affiliated Collection Center</label
+              >
+              <input
+                class="input-field mb-5 focus-ring"
+                type="text"
+                value="Kandy Central"
+                disabled
+              />
+
+              <div class="flex gap-3">
+                <button
+                  type="submit"
+                  class="btn-primary px-5 py-2.5 rounded-xl font-semibold text-sm focus-ring"
+                >
+                  Save
+                </button>
+                <button
+                  type="button"
+                  onclick="
+                    document
+                      .getElementById('staff-profile-edit')
+                      .classList.add('hidden');
+                    document
+                      .getElementById('staff-profile-view')
+                      .classList.remove('hidden');
+                    document
+                      .getElementById('staff-profile-edit-btn')
+                      .classList.remove('hidden');
+                  "
+                  class="btn-secondary px-5 py-2.5 rounded-xl font-semibold text-sm focus-ring"
+                >
+                  Cancel
+                </button>
+              </div>
+            </form>
+          </div>
+        </main>
+      </div>
+
+      <!-- ============================================================ -->
+      <!-- FARMER PORTAL SHELL — wraps views 7,8,9 -->
+      <!-- ============================================================ -->
+      <div
+        id="shell-farmer"
+        class="shell min-h-screen"
+        style="background: var(--color-background)"
+      >
+        <aside
+          id="farmer-sidebar"
+          class="w-64 flex-shrink-0 min-h-screen flex flex-col transition-all"
+          style="background: var(--color-primary)"
+        >
+          <div
+            class="px-6 py-6 border-b border-white/10 flex items-center justify-between"
+          >
+            <div class="sidebar-label">
+              <span class="wordmark text-lg" style="color: #fff"
+                >LactoLedger</span
+              >
+              <p class="text-xs text-white/70 mt-1">Farmer Portal</p>
+            </div>
+            <button
+              onclick="toggleFarmerSidebar()"
+              class="text-white/80 hover:text-white focus-ring flex-shrink-0"
+              aria-label="Toggle sidebar"
+            >
+              <i data-lucide="menu" class="w-5 h-5"></i>
+            </button>
+          </div>
+          <nav class="flex-1 px-3 py-4 space-y-1">
+            <button
+              onclick="navigateTo('view-portal-dashboard', 'shell-farmer')"
+              data-nav-active="view-portal-dashboard"
+              class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-white/90 text-sm font-medium hover:bg-white/10 bg-white/10 focus-ring"
+            >
+              <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
+              <span class="sidebar-label">Dashboard</span>
+            </button>
+            <button
+              onclick="navigateTo('view-portal-receipts', 'shell-farmer')"
+              data-nav-active="view-portal-receipts"
+              class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-white/90 text-sm font-medium hover:bg-white/10 focus-ring"
+            >
+              <i data-lucide="receipt" class="w-4 h-4"></i>
+              <span class="sidebar-label">Receipts</span>
+            </button>
+            <button
+              onclick="navigateTo('view-portal-inquiries', 'shell-farmer')"
+              data-nav-active="view-portal-inquiries"
+              class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-white/90 text-sm font-medium hover:bg-white/10 focus-ring"
+            >
+              <i data-lucide="message-circle-question" class="w-4 h-4"></i>
+              <span class="sidebar-label">Inquiries</span>
+            </button>
+            <button
+              onclick="navigateTo('view-profile-farmer', 'shell-farmer')"
+              data-nav-active="view-profile-farmer"
+              class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-white/90 text-sm font-medium hover:bg-white/10 focus-ring"
+            >
+              <i data-lucide="user-circle" class="w-4 h-4"></i>
+              <span class="sidebar-label">Profile</span>
+            </button>
+          </nav>
+          <div class="px-3 py-4 border-t border-white/10">
+            <button
+              onclick="navigateTo('view-farmer-login')"
+              class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-white/70 text-sm hover:bg-white/10 focus-ring"
+            >
+              <i data-lucide="log-out" class="w-4 h-4"></i>
+              <span class="sidebar-label">Sign out</span>
+            </button>
+          </div>
+        </aside>
+
+        <main class="max-w-2xl mx-auto w-full px-5 py-6 flex-1 overflow-y-auto">
+          <!-- VIEW 7: Farmer Portal Dashboard (REQ-FUNC-PORTAL.4-5) -->
+          <div data-portal-view="view-portal-dashboard">
+            <h1 class="text-xl font-bold mb-1">Welcome back, R.M. Chandrika</h1>
+            <p class="text-sm text-gray-500 mb-6">
+              Your own records only — never compared to other Farmers.
+            </p>
+
+            <div
+              class="card p-5 mb-5"
+              style="background: var(--color-primary); color: #fff"
+            >
+              <p class="text-xs uppercase tracking-wide opacity-80 mb-1">
+                Current balance
+              </p>
+              <p
+                class="text-3xl font-extrabold"
+                style="font-family: &quot;Manrope&quot;, sans-serif"
+              >
+                LKR 61,120.00
+              </p>
+            </div>
+
+            <div class="grid gap-4">
+              <div
+                class="card p-5"
+                data-req="REQ-FUNC-PORTAL.4 REQ-FUNC-PORTAL.5"
+              >
+                <p class="text-sm font-semibold mb-1">
+                  Volume trend
+                  <span class="text-xs font-normal text-gray-400"
+                    >(your own deliveries)</span
+                  >
+                </p>
+                <div class="flex items-end gap-1.5 h-20 mt-3">
+                  <div
+                    class="flex-1 rounded-t"
+                    style="height: 40%; background: var(--color-primary-tint)"
+                  ></div>
+                  <div
+                    class="flex-1 rounded-t"
+                    style="height: 65%; background: var(--color-primary-tint)"
+                  ></div>
+                  <div
+                    class="flex-1 rounded-t"
+                    style="height: 50%; background: var(--color-primary-tint)"
+                  ></div>
+                  <div
+                    class="flex-1 rounded-t"
+                    style="height: 80%; background: var(--color-primary)"
+                  ></div>
+                  <div
+                    class="flex-1 rounded-t"
+                    style="height: 70%; background: var(--color-primary-tint)"
+                  ></div>
+                </div>
+              </div>
+              <div
+                class="card p-5"
+                data-req="REQ-FUNC-PORTAL.4 REQ-FUNC-PORTAL.5"
+              >
+                <p class="text-sm font-semibold mb-1">
+                  Fat% / SNF% quality trend
+                  <span class="text-xs font-normal text-gray-400"
+                    >(your own tests)</span
+                  >
+                </p>
+                <div class="flex items-end gap-1.5 h-20 mt-3">
+                  <div
+                    class="flex-1 rounded-t"
+                    style="height: 55%; background: var(--color-accent-tint)"
+                  ></div>
+                  <div
+                    class="flex-1 rounded-t"
+                    style="height: 60%; background: var(--color-accent-tint)"
+                  ></div>
+                  <div
+                    class="flex-1 rounded-t"
+                    style="height: 58%; background: var(--color-accent)"
+                  ></div>
+                  <div
+                    class="flex-1 rounded-t"
+                    style="height: 64%; background: var(--color-accent-tint)"
+                  ></div>
+                  <div
+                    class="flex-1 rounded-t"
+                    style="height: 62%; background: var(--color-accent-tint)"
+                  ></div>
+                </div>
+              </div>
+              <div
+                class="card p-5"
+                data-req="REQ-FUNC-PORTAL.4 REQ-FUNC-PORTAL.5"
+              >
+                <p class="text-sm font-semibold mb-1">
+                  Monthly earnings trend
+                  <span class="text-xs font-normal text-gray-400"
+                    >(your own ledger)</span
+                  >
+                </p>
+                <div class="flex items-end gap-1.5 h-20 mt-3">
+                  <div
+                    class="flex-1 rounded-t"
+                    style="height: 45%; background: var(--color-success-tint)"
+                  ></div>
+                  <div
+                    class="flex-1 rounded-t"
+                    style="height: 55%; background: var(--color-success-tint)"
+                  ></div>
+                  <div
+                    class="flex-1 rounded-t"
+                    style="height: 70%; background: var(--color-success)"
+                  ></div>
+                  <div
+                    class="flex-1 rounded-t"
+                    style="height: 60%; background: var(--color-success-tint)"
+                  ></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- VIEW 8: Farmer Portal Receipt History (REQ-FUNC-PORTAL.2) -->
+          <div data-portal-view="view-portal-receipts" class="hidden">
+            <h1 class="text-xl font-bold mb-5">Receipt history</h1>
+            <div class="space-y-3" data-req="REQ-FUNC-PORTAL.2">
+              <div class="card p-4 flex items-center justify-between">
+                <div>
+                  <p class="font-semibold text-sm">
+                    12.5 L · LR/CLR 28.4 · Fat 4.2% · SNF 8.6%
+                  </p>
+                  <p class="text-xs text-gray-400 mt-0.5">
+                    2026-07-30 06:52 · Balance after: LKR 61,120.00
+                  </p>
+                </div>
+                <i
+                  data-lucide="chevron-right"
+                  class="w-4 h-4 text-gray-300"
+                ></i>
+              </div>
+              <div class="card p-4 flex items-center justify-between">
+                <div>
+                  <p class="font-semibold text-sm">
+                    11.0 L · LR/CLR 27.9 · Fat 4.0% · SNF 8.4%
+                  </p>
+                  <p class="text-xs text-gray-400 mt-0.5">
+                    2026-07-29 07:04 · Balance after: LKR 58,860.00
+                  </p>
+                </div>
+                <i
+                  data-lucide="chevron-right"
+                  class="w-4 h-4 text-gray-300"
+                ></i>
+              </div>
+            </div>
+          </div>
+
+          <!-- VIEW 9: Farmer Portal Inquiry Submission (REQ-FUNC-PORTAL.6-9) -->
+          <div data-portal-view="view-portal-inquiries" class="hidden">
+            <h1 class="text-xl font-bold mb-5">Inquiries</h1>
+            <form
+              class="card p-5 mb-6"
+              data-req="REQ-FUNC-PORTAL.6"
+              onsubmit="event.preventDefault()"
+            >
+              <p class="text-sm font-semibold mb-3">Submit a new inquiry</p>
+              <div
+                class="badge-neutral rounded-lg px-3 py-2 text-xs mb-3 flex items-center gap-1.5 w-fit"
+              >
+                <i data-lucide="lock" class="w-3 h-3"></i> Collection Center:
+                Kandy Central (fixed, not selectable)
+              </div>
+              <textarea
+                class="input-field focus-ring text-sm mb-3"
+                rows="3"
+                placeholder="Describe your question or issue…"
+                data-req="REQ-FUNC-PORTAL.6"
+              ></textarea>
+              <button
+                type="submit"
+                class="btn-primary px-5 py-2.5 rounded-xl font-semibold text-sm focus-ring"
+              >
+                Submit inquiry
+              </button>
+            </form>
+
+            <p class="text-sm font-semibold text-gray-500 mb-3">
+              Your past inquiries
+            </p>
+            <div class="space-y-3" data-req="REQ-FUNC-PORTAL.9">
+              <div class="card p-4">
+                <div class="flex items-center justify-between mb-1.5">
+                  <span class="badge badge-success">REPLIED</span>
+                  <span class="text-xs text-gray-400">2026-07-28</span>
+                </div>
+                <p class="text-sm text-gray-700 mb-2">
+                  "Can I update my bank account details?"
+                </p>
+                <div
+                  class="bg-gray-50 rounded-lg p-3 text-sm text-gray-600 flex gap-2"
+                >
+                  <i
+                    data-lucide="corner-down-right"
+                    class="w-3.5 h-3.5 mt-0.5 text-gray-400"
+                  ></i>
+                  Yes — please visit the center with your updated bank passbook.
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- VIEW: Farmer Portal Profile -->
+          <div data-portal-view="view-profile-farmer" class="hidden">
+            <div class="flex items-center justify-between mb-1">
+              <h1 class="text-xl font-bold">Profile</h1>
+              <button
+                id="farmer-profile-edit-btn"
+                onclick="
+                  document
+                    .getElementById('farmer-profile-view')
+                    .classList.add('hidden');
+                  document
+                    .getElementById('farmer-profile-edit')
+                    .classList.remove('hidden');
+                  this.classList.add('hidden');
+                "
+                class="btn-secondary px-4 py-2 rounded-xl font-semibold text-sm focus-ring"
+              >
+                Edit
+              </button>
+            </div>
+            <p class="text-sm text-gray-500 mb-6">Your own account details.</p>
+
+            <div id="farmer-profile-view" class="card p-5 space-y-4">
+              <div>
+                <p class="text-xs text-gray-400 uppercase tracking-wide mb-1">
+                  Name
+                </p>
+                <p id="farmer-profile-name-view" class="font-medium">
+                  R.M. Chandrika Silva
+                </p>
+              </div>
+              <div>
+                <p class="text-xs text-gray-400 uppercase tracking-wide mb-1">
+                  Mobile number
+                </p>
+                <p id="farmer-profile-mobile-view" class="font-medium">
+                  076 902 3341
+                </p>
+              </div>
+              <div>
+                <p class="text-xs text-gray-400 uppercase tracking-wide mb-1">
+                  Phone type
+                </p>
+                <p id="farmer-profile-phonetype-view">
+                  <span class="badge badge-neutral"
+                    ><i data-lucide="smartphone" class="w-3 h-3"></i
+                    >Smartphone</span
+                  >
+                </p>
+              </div>
+              <div>
+                <p class="text-xs text-gray-400 uppercase tracking-wide mb-1">
+                  Bank details
+                </p>
+                <p id="farmer-profile-bank-view">
+                  <span class="badge badge-success"
+                    ><i data-lucide="landmark" class="w-3 h-3"></i>On file</span
+                  >
+                </p>
+              </div>
+            </div>
+
+            <form
+              id="farmer-profile-edit"
+              class="hidden card p-5"
+              onsubmit="
+                event.preventDefault();
+                document.getElementById(
+                  'farmer-profile-name-view',
+                ).textContent = document.getElementById(
+                  'farmer-profile-name-input',
+                ).value;
+                document.getElementById(
+                  'farmer-profile-mobile-view',
+                ).textContent = document.getElementById(
+                  'farmer-profile-mobile-input',
+                ).value;
+                document
+                  .getElementById('farmer-profile-edit')
+                  .classList.add('hidden');
+                document
+                  .getElementById('farmer-profile-view')
+                  .classList.remove('hidden');
+                document
+                  .getElementById('farmer-profile-edit-btn')
+                  .classList.remove('hidden');
+              "
+            >
+              <label class="block text-sm font-medium mb-1.5">Name</label>
+              <input
+                id="farmer-profile-name-input"
+                class="input-field mb-4 focus-ring"
+                type="text"
+                value="R.M. Chandrika Silva"
+              />
+
+              <label class="block text-sm font-medium mb-1.5"
+                >Mobile number</label
+              >
+              <input
+                id="farmer-profile-mobile-input"
+                class="input-field mb-4 focus-ring"
+                type="tel"
+                value="076 902 3341"
+              />
+
+              <label class="block text-sm font-medium mb-1.5">Phone type</label>
+              <div class="flex gap-3 mb-4">
+                <label
+                  class="flex-1 border rounded-xl px-4 py-3 flex items-center gap-2 cursor-pointer"
+                  style="border-color: var(--color-border)"
+                  ><input type="radio" name="farmer-profile-phone-type" />
+                  Feature phone</label
+                >
+                <label
+                  class="flex-1 border rounded-xl px-4 py-3 flex items-center gap-2 cursor-pointer"
+                  style="border-color: var(--color-border)"
+                  ><input
+                    type="radio"
+                    name="farmer-profile-phone-type"
+                    checked
+                  />
+                  Smartphone</label
+                >
+              </div>
+
+              <label class="flex items-center gap-2 text-sm font-medium mb-3">
+                <input
+                  type="checkbox"
+                  id="farmer-profile-bank-toggle"
+                  checked
+                  onchange="
+                    document
+                      .getElementById('farmer-profile-bank-fields')
+                      .classList.toggle('hidden', !this.checked)
+                  "
+                />
+                I have bank details on file
+              </label>
+              <div
+                id="farmer-profile-bank-fields"
+                class="space-y-3 mb-5 pl-1 border-l-2"
+                style="border-color: var(--color-border)"
+              >
+                <input
+                  class="input-field focus-ring"
+                  type="text"
+                  placeholder="Bank name"
+                  value="Bank of Ceylon"
+                />
+                <input
+                  class="input-field focus-ring"
+                  type="text"
+                  placeholder="Account number"
+                  value="0091234567"
+                />
+                <input
+                  class="input-field focus-ring"
+                  type="text"
+                  placeholder="Account holder name"
+                  value="R.M. Chandrika Silva"
+                />
+              </div>
+
+              <div class="flex gap-3">
+                <button
+                  type="submit"
+                  class="btn-primary px-5 py-2.5 rounded-xl font-semibold text-sm focus-ring"
+                >
+                  Save
+                </button>
+                <button
+                  type="button"
+                  onclick="
+                    document
+                      .getElementById('farmer-profile-edit')
+                      .classList.add('hidden');
+                    document
+                      .getElementById('farmer-profile-view')
+                      .classList.remove('hidden');
+                    document
+                      .getElementById('farmer-profile-edit-btn')
+                      .classList.remove('hidden');
+                  "
+                  class="btn-secondary px-5 py-2.5 rounded-xl font-semibold text-sm focus-ring"
+                >
+                  Cancel
+                </button>
+              </div>
+            </form>
+          </div>
+        </main>
+      </div>
+
+      <!-- ============================================================ -->
+      <!-- AGGREGATOR SHELL — wraps view 10 only -->
+      <!-- ASSUMPTION: no separate login screen is specified for Aggregator Management in SRS §4.1.
+     This prototype reuses the Staff/Admin login form styling and routes success straight to
+     the Aggregator dashboard — flagged since the SRS does not specify a distinct route. -->
+      <!-- ============================================================ -->
+      <div
+        id="shell-aggregator"
+        class="shell min-h-screen flex-col"
+        style="background: var(--color-background)"
+      >
+        <header
+          class="bg-white border-b"
+          style="border-color: var(--color-border)"
+        >
+          <div
+            class="max-w-5xl mx-auto px-6 py-4 flex items-center justify-between"
+          >
+            <span class="wordmark text-lg"
+              >LactoLedger
+              <span class="text-xs font-normal text-gray-400 ml-1"
+                >Aggregator Management</span
+              ></span
+            >
+            <button
+              onclick="navigateTo('view-staff-login')"
+              class="text-gray-400 hover:text-gray-600 focus-ring"
+            >
+              <i data-lucide="log-out" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </header>
+        <main class="max-w-5xl mx-auto w-full px-6 py-8 flex-1">
+          <!-- VIEW 10: Aggregator Management Dashboard (REQ-FUNC-AUTH.4) -->
+          <div data-portal-view="view-aggregator">
+            <h1 class="text-2xl font-bold mb-1">Network overview</h1>
+            <p class="text-sm text-gray-500 mb-6">
+              Read-only, aggregate metrics across all Collection Centers. No
+              individual Farmer, Intake, Ledger, or Disbursement record is
+              viewable here.
+            </p>
+
+            <div class="grid grid-cols-4 gap-4 mb-6" data-req="REQ-FUNC-AUTH.4">
+              <div class="card p-5">
+                <p class="text-xs text-gray-400 mb-1 uppercase tracking-wide">
+                  Total Collection Centers
+                </p>
+                <p
+                  class="text-2xl font-extrabold"
+                  style="font-family: &quot;Manrope&quot;, sans-serif"
+                >
+                  38
+                </p>
+              </div>
+              <div class="card p-5">
+                <p class="text-xs text-gray-400 mb-1 uppercase tracking-wide">
+                  Registered Farmers
+                </p>
+                <p
+                  class="text-2xl font-extrabold"
+                  style="font-family: &quot;Manrope&quot;, sans-serif"
+                >
+                  4,912
+                </p>
+              </div>
+              <div class="card p-5">
+                <p class="text-xs text-gray-400 mb-1 uppercase tracking-wide">
+                  Total volume, this month
+                </p>
+                <p
+                  class="text-2xl font-extrabold"
+                  style="font-family: &quot;Manrope&quot;, sans-serif"
+                >
+                  218,4K L
+                </p>
+              </div>
+              <div class="card p-5">
+                <p class="text-xs text-gray-400 mb-1 uppercase tracking-wide">
+                  Disbursed, this month
+                </p>
+                <p
+                  class="text-2xl font-extrabold"
+                  style="font-family: &quot;Manrope&quot;, sans-serif"
+                >
+                  LKR 32.6M
+                </p>
+              </div>
+            </div>
+
+            <div class="card p-6">
+              <p class="text-sm font-semibold mb-4">
+                Volume by region (aggregate only)
+              </p>
+              <div class="flex items-end gap-3 h-32">
+                <div class="flex-1 flex flex-col items-center gap-2">
+                  <div
+                    class="w-full rounded-t"
+                    style="height: 70%; background: var(--color-primary)"
+                  ></div>
+                  <span class="text-xs text-gray-400">Central</span>
+                </div>
+                <div class="flex-1 flex flex-col items-center gap-2">
+                  <div
+                    class="w-full rounded-t"
+                    style="height: 55%; background: var(--color-primary)"
+                  ></div>
+                  <span class="text-xs text-gray-400">Uva</span>
+                </div>
+                <div class="flex-1 flex flex-col items-center gap-2">
+                  <div
+                    class="w-full rounded-t"
+                    style="height: 40%; background: var(--color-primary)"
+                  ></div>
+                  <span class="text-xs text-gray-400">Sabaragamuwa</span>
+                </div>
+                <div class="flex-1 flex flex-col items-center gap-2">
+                  <div
+                    class="w-full rounded-t"
+                    style="height: 82%; background: var(--color-primary)"
+                  ></div>
+                  <span class="text-xs text-gray-400">North Western</span>
+                </div>
+              </div>
+              <p class="text-xs text-gray-400 mt-4 flex items-center gap-1.5">
+                <i data-lucide="shield-check" class="w-3.5 h-3.5"></i>No
+                per-Farmer or per-Center drill-down is available on this
+                dashboard by design.
+              </p>
+            </div>
+          </div>
+        </main>
+      </div>
+    </div>
+
+    <script>
+      function toggleFarmerSidebar() {
+        const sidebar = document.getElementById("farmer-sidebar");
+        if (sidebar) sidebar.classList.toggle("collapsed");
+      }
+      function navigateTo(id, shellId) {
+        document
+          .querySelectorAll(".screen, .shell")
+          .forEach((el) => el.classList.remove("active"));
+        const target = document.getElementById(shellId || id);
+        if (target) {
+          target.classList.add("active");
+          window.scrollTo(0, 0);
+        }
+        // manage staff shell inner-view switching
+        document.querySelectorAll("[data-staff-view]").forEach((el) => {
+          el.classList.toggle(
+            "hidden",
+            el.getAttribute("data-staff-view") !== id,
+          );
+        });
+        document.querySelectorAll("[data-portal-view]").forEach((el) => {
+          el.classList.toggle(
+            "hidden",
+            el.getAttribute("data-portal-view") !== id,
+          );
+        });
+        document.querySelectorAll("[data-nav-active]").forEach((el) => {
+          el.classList.toggle(
+            "bg-white/10",
+            el.getAttribute("data-nav-active") === id,
+          );
+        });
+        if (window.lucide) lucide.createIcons();
+      }
+      window.addEventListener("DOMContentLoaded", () => {
+        if (window.lucide) lucide.createIcons();
+        navigateTo("view-staff-login");
+      });
+    </script>
+  </body>
+</html>
