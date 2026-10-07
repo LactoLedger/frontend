@@ -1,9 +1,116 @@
-// Route: /login (SRS §4.1)
+import { useState } from 'react'
+import type { FormEvent } from 'react'
+import { Navigate, useLocation, useNavigate } from 'react-router-dom'
+import { isApiError } from '../../api/errors'
+import { validatePassword, validateUsername } from '../../auth/loginValidation'
+import { useAuth } from '../../auth/useAuth'
+
+// Route: /login (SRS §4.1). No Collection Center selector: the center is derived server-side (SRS E.1).
 export default function LoginPage() {
+  const { status, expired, login } = useAuth()
+  const navigate = useNavigate()
+  const location = useLocation()
+  const [username, setUsername] = useState('')
+  const [password, setPassword] = useState('')
+  const [usernameError, setUsernameError] = useState<string | null>(null)
+  const [passwordError, setPasswordError] = useState<string | null>(null)
+  const [formError, setFormError] = useState<string | null>(null)
+  const [submitting, setSubmitting] = useState(false)
+
+  const from = (location.state as { from?: string } | null)?.from ?? '/intake/new'
+
+  // Already signed in (also covers the moment right after a successful login).
+  if (status === 'authenticated') return <Navigate to={from} replace />
+
+  async function handleSubmit(event: FormEvent) {
+    event.preventDefault()
+    const uError = validateUsername(username)
+    const pError = validatePassword(password)
+    setUsernameError(uError)
+    setPasswordError(pError)
+    setFormError(null)
+    if (uError || pError) return
+
+    setSubmitting(true)
+    try {
+      await login(username, password)
+      void navigate(from, { replace: true })
+    } catch (error) {
+      if (isApiError(error) && error.kind === 'network') {
+        setFormError('Cannot reach the server. Check your connection and try again.')
+      } else if (isApiError(error) && error.status === 401) {
+        setFormError('Sign-in failed. Check your username and password.')
+      } else if (isApiError(error) && error.status === 400) {
+        setFormError('The sign-in request was not valid. Check your entries and try again.')
+      } else {
+        setFormError('Sign-in is unavailable right now. Please try again later.')
+      }
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
   return (
-    <main>
-      <h1>Staff/Admin Login</h1>
-      <p>Placeholder: implemented in a later Epic</p>
+    <main className="!mt-8 !max-w-md">
+      <h1 className="text-2xl font-bold text-primary">Staff/Admin Login</h1>
+      {expired && (
+        <p role="status" className="rounded-md bg-accent-tint p-3 text-secondary">
+          Your session has ended. Please sign in again.
+        </p>
+      )}
+      <form noValidate onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
+        <div>
+          <label htmlFor="username" className="block font-medium">
+            Username
+          </label>
+          <input
+            id="username"
+            name="username"
+            type="text"
+            className="field-input"
+            autoComplete="username"
+            inputMode="text"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            value={username}
+            onChange={(e) => setUsername(e.target.value)}
+            onBlur={() => setUsernameError(validateUsername(username))}
+            aria-invalid={usernameError ? true : undefined}
+            aria-describedby={usernameError ? 'username-error' : undefined}
+          />
+          <p id="username-error" role="alert" className="field-error">
+            {usernameError}
+          </p>
+        </div>
+        <div>
+          <label htmlFor="password" className="block font-medium">
+            Password
+          </label>
+          <input
+            id="password"
+            name="password"
+            type="password"
+            className="field-input"
+            autoComplete="current-password"
+            autoCapitalize="none"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            onBlur={() => setPasswordError(validatePassword(password))}
+            aria-invalid={passwordError ? true : undefined}
+            aria-describedby={passwordError ? 'password-error' : undefined}
+          />
+          <p id="password-error" role="alert" className="field-error">
+            {passwordError}
+          </p>
+        </div>
+        <p role="alert" className="field-error">
+          {formError}
+        </p>
+        <button type="submit" className="btn btn-primary w-full" disabled={submitting}>
+          {submitting ? 'Signing in…' : 'Sign in'}
+        </button>
+      </form>
     </main>
   )
 }
