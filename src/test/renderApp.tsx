@@ -5,7 +5,7 @@ import { tokenStore } from '../auth/tokenStore'
 import AppRoutes from '../routes/AppRoutes'
 
 export const TEST_CENTER = {
-  collectionCenterId: 'c-1',
+  collectionCenterId: 'mock-center-1',
   name: 'Demo Collection Center',
   region: 'Central',
 }
@@ -16,7 +16,7 @@ export async function seedSession(
   withCenter = true,
 ) {
   await tokenStore.saveSession({
-    token: 'seeded-token',
+    token: 'mock-token',
     role,
     expiresAt: new Date(Date.now() + expiresInMs).toISOString(),
   })
