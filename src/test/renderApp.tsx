@@ -1,0 +1,34 @@
+import { render } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+import AuthProvider from '../auth/AuthProvider'
+import { tokenStore } from '../auth/tokenStore'
+import AppRoutes from '../routes/AppRoutes'
+
+export const TEST_CENTER = {
+  collectionCenterId: 'c-1',
+  name: 'Demo Collection Center',
+  region: 'Central',
+}
+
+export async function seedSession(
+  role = 'COLLECTION_CENTER_ADMIN',
+  expiresInMs = 60 * 60 * 1000,
+  withCenter = true,
+) {
+  await tokenStore.saveSession({
+    token: 'seeded-token',
+    role,
+    expiresAt: new Date(Date.now() + expiresInMs).toISOString(),
+  })
+  if (withCenter) await tokenStore.saveCenter(TEST_CENTER)
+}
+
+export function renderApp(path: string) {
+  return render(
+    <MemoryRouter initialEntries={[path]}>
+      <AuthProvider>
+        <AppRoutes />
+      </AuthProvider>
+    </MemoryRouter>,
+  )
+}
