@@ -1,32 +1,42 @@
-/* Global styles. Plain CSS only (TBD-11 unresolved). */
-:root {
-  --color-text: #1f2933;
-  --color-bg: #ffffff;
-  --color-link: #0b5cad;
-  --color-button-bg: #0b5cad;
-  --color-button-text: #ffffff;
-  --font-sans: system-ui, 'Segoe UI', Roboto, sans-serif;
-}
+@import 'tailwindcss';
 
-*, *::before, *::after { box-sizing: border-box; }
-* { margin: 0; }
+/*
+ * Design tokens (from docs/ui_design.html). Assumption: Tailwind CSS (TBD-11 is open; the prototype chose it).
+ * All tokens live here and components use semantic names, so swapping the framework only touches styling.
+ */
+@theme {
+  --color-primary: #0f6b5c;
+  --color-primary-dark: #0b5347;
+  --color-primary-tint: #e6f1ef;
+  --color-secondary: #1f2937;
+  --color-accent: #d97706;
+  --color-accent-tint: #fef3e2;
+  --color-success: #15803d;
+  --color-success-tint: #e9f6ec;
+  --color-error: #b91c1c;
+  --color-error-tint: #fcebeb;
+  --color-background: #f7f7f5;
+  --color-border: #e4e1d8;
+  /* System fonts only: no web fonts, so the app stays offline-first */
+  --font-sans: system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+}
 
 html { font-size: 18px; }
 
 body {
   font-family: var(--font-sans);
   line-height: 1.5;
-  color: var(--color-text);
-  background: var(--color-bg);
+  color: var(--color-secondary);
+  background: var(--color-background);
   -webkit-font-smoothing: antialiased;
 }
 
 main { padding: 1rem; max-width: 60rem; margin: 0 auto; }
 main > * + * { margin-top: 0.75rem; }
 
-a { color: var(--color-link); }
+a { color: var(--color-primary-dark); }
 
-/* Minimum 44x44px touch target */
+/* Minimum 44x44px touch target (REQ-NF-USAB-4.1) */
 a, button {
   display: inline-flex;
   align-items: center;
@@ -34,13 +44,36 @@ a, button {
   min-height: 44px;
 }
 
-button {
+:focus-visible {
+  outline: 3px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.btn {
   justify-content: center;
   padding: 0 1rem;
   font: inherit;
-  color: var(--color-button-text);
-  background: var(--color-button-bg);
-  border: 0;
-  border-radius: 4px;
+  font-weight: 600;
+  border-radius: 6px;
+  border: 1px solid transparent;
   cursor: pointer;
+  text-decoration: none;
 }
+.btn-primary { color: #fff; background: var(--color-primary); }
+.btn-primary:hover { background: var(--color-primary-dark); }
+.btn-secondary { color: var(--color-secondary); background: #fff; border-color: var(--color-border); }
+.btn:disabled { opacity: 0.6; cursor: not-allowed; }
+
+.field-input {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 0.75rem;
+  font: inherit;
+  color: var(--color-secondary);
+  background: #fff;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+}
+.field-input[aria-invalid='true'] { border-color: var(--color-error); }
+.field-error { color: var(--color-error); font-size: 0.9rem; }
