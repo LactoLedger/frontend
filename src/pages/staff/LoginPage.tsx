@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { isApiError } from '../../api/errors'
+import { isStorageError } from '../../auth/authErrors'
 import { validatePassword, validateUsername } from '../../auth/loginValidation'
 import { useAuth } from '../../auth/useAuth'
 
@@ -36,7 +37,11 @@ export default function LoginPage() {
       await login(username, password)
       void navigate(from, { replace: true })
     } catch (error) {
-      if (isApiError(error) && error.kind === 'network') {
+      if (isStorageError(error)) {
+        setFormError(
+          'This browser is blocking offline storage, so sign-in cannot be remembered. Check your browser settings.',
+        )
+      } else if (isApiError(error) && error.kind === 'network') {
         setFormError('Cannot reach the server. Check your connection and try again.')
       } else if (isApiError(error) && error.status === 401) {
         setFormError('Sign-in failed. Check your username and password.')
