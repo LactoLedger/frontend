@@ -22,8 +22,8 @@ export default defineConfig(({ mode }) => {
             "Milk collection and Ledger app for Farmers and Collection Centers.",
           start_url: "/",
           display: "standalone",
-          theme_color: "#0b5cad", // placeholder
-          background_color: "#ffffff", // placeholder
+          theme_color: "#0f6b5c",
+          background_color: "#f7f7f5",
           // TODO: add 192x192 and 512x512 PNG icons
         },
       }),
