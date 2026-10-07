@@ -3,7 +3,7 @@ export default function DisbursementsPage() {
   return (
     <main>
       <h1>Disbursements</h1>
-      <p>Placeholder: implemented in a later Epic</p>
+      <p>Placeholder: will be built in Stage 4</p>
     </main>
   )
 }
