@@ -73,7 +73,7 @@ describe('LoginPage (REQ-NF-USAB-4.2, REQ-FUNC-AUTH.1)', () => {
     await user.type(screen.getByLabelText('Password'), 'demo-password')
     await user.click(screen.getByRole('button', { name: 'Sign in' }))
     expect(await screen.findByRole('heading', { name: 'New Milk Intake Record' })).toBeInTheDocument()
-    expect(await screen.findByText(/Demo Collection Center/)).toBeInTheDocument()
+    expect(await screen.findByText("Demo Collection Center · Central")).toBeInTheDocument()
   })
 
   it('shows the expired banner when the previous session ended', async () => {
