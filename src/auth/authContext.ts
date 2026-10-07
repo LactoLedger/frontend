@@ -11,6 +11,8 @@ export interface AuthContextValue {
   expired: boolean;
   /** Non-blocking message when the Collection Center could not be loaded after login. */
   centerNotice: string | null;
+  /** Fetches the own Collection Center again; sets centerNotice on failure. Never rejects. */
+  refreshCenter(): Promise<void>
   login(username: string, password: string): Promise<void>;
   logout(): Promise<void>;
 }
