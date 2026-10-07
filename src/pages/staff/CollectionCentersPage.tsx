@@ -3,7 +3,7 @@ export default function CollectionCentersPage() {
   return (
     <main>
       <h1>Collection Centers</h1>
-      <p>Placeholder: will be built in Stage 2</p>
+      <p>Placeholder: will be built in Stage 4</p>
     </main>
   )
 }
