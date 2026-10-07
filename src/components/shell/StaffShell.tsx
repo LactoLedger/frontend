@@ -12,7 +12,7 @@ const NAV_ITEMS = [
 
 // Layout for the Staff/Admin routes (SRS §4.1). Page content is rendered by the pages via <main>.
 export default function StaffShell() {
-  const { center, centerNotice, logout } = useAuth()
+  const { center, centerNotice, refreshCenter, logout } = useAuth()
   const online = useOnlineStatus()
 
   return (
@@ -44,9 +44,12 @@ export default function StaffShell() {
           </div>
         </header>
         {centerNotice && (
-          <p className="bg-accent-tint px-4 py-2 text-sm text-secondary" role="status">
-            Could not load your Collection Center: {centerNotice}
-          </p>
+          <div className="flex flex-wrap items-center gap-3 bg-accent-tint px-4 py-1 text-sm text-secondary" role="status">
+            <p>Could not load your Collection Center: {centerNotice}</p>
+            <button type="button" className="btn btn-secondary" onClick={() => void refreshCenter()}>
+              Try again
+            </button>
+          </div>
         )}
         <Outlet />
       </div>
