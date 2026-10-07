@@ -1,5 +1,7 @@
 import { act, screen } from '@testing-library/react'
+import { http, HttpResponse } from 'msw'
 import { afterEach, describe, expect, it } from 'vitest'
+import { server } from '../../mocks/server'
 import { renderApp, seedSession } from '../../test/renderApp'
 
 function setOnline(value: boolean) {
@@ -19,6 +21,7 @@ describe('StaffShell (SRS §4.1)', () => {
   })
 
   it('shows "Collection Center unavailable" when no center is cached', async () => {
+    server.use(http.get('*/api/v1/collection-centers', () => HttpResponse.error()))
     await seedSession('COLLECTION_CENTER_STAFF', 60_000, false)
     renderApp('/intake/new')
     expect(await screen.findByText('Collection Center unavailable')).toBeInTheDocument()
