@@ -3,7 +3,7 @@ export default function InquiriesPage() {
   return (
     <main>
       <h1>Inquiries</h1>
-      <p>Placeholder: implemented in a later Epic</p>
+      <p>Placeholder: will be built in Stage 5</p>
     </main>
   )
 }
