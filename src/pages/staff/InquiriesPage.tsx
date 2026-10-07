@@ -3,7 +3,7 @@ export default function InquiriesPage() {
   return (
     <main>
       <h1>Inquiries</h1>
-      <p>Placeholder: will be built in Stage 5</p>
+      <p>Placeholder: will be built in Stage 4</p>
     </main>
   )
 }
