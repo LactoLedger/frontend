@@ -1,4 +1,5 @@
 import { Navigate, Route, Routes } from 'react-router-dom'
+import StaffShell from '../components/shell/StaffShell'
 import AggregatorDashboardPage from '../pages/aggregator/AggregatorDashboardPage'
 import PortalDashboardPage from '../pages/portal/PortalDashboardPage'
 import PortalInquiriesPage from '../pages/portal/PortalInquiriesPage'
@@ -12,8 +13,9 @@ import FarmersPage from '../pages/staff/FarmersPage'
 import InquiriesPage from '../pages/staff/InquiriesPage'
 import LoginPage from '../pages/staff/LoginPage'
 import NewIntakePage from '../pages/staff/NewIntakePage'
+import RequireStaffSession from './RequireStaffSession'
 
-// Route table, mirrors SRS §4.1. No route guards: authorization is enforced by the backend.
+// Route table, mirrors SRS §4.1. Guards on the Staff/Admin routes are UX only; the backend enforces authorization.
 export default function AppRoutes() {
   return (
     <Routes>
@@ -22,11 +24,15 @@ export default function AppRoutes() {
 
       {/* Staff/Admin */}
       <Route path="/login" element={<LoginPage />} />
-      <Route path="/intake/new" element={<NewIntakePage />} />
-      <Route path="/farmers" element={<FarmersPage />} />
-      <Route path="/collection-centers" element={<CollectionCentersPage />} />
-      <Route path="/disbursements" element={<DisbursementsPage />} />
-      <Route path="/inquiries" element={<InquiriesPage />} />
+      <Route element={<RequireStaffSession />}>
+        <Route element={<StaffShell />}>
+          <Route path="/intake/new" element={<NewIntakePage />} />
+          <Route path="/farmers" element={<FarmersPage />} />
+          <Route path="/collection-centers" element={<CollectionCentersPage />} />
+          <Route path="/disbursements" element={<DisbursementsPage />} />
+          <Route path="/inquiries" element={<InquiriesPage />} />
+        </Route>
+      </Route>
 
       {/* Farmer Portal */}
       <Route path="/portal/login" element={<PortalLoginPage />} />
