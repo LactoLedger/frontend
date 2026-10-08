@@ -1,0 +1,123 @@
+import { UPLOAD_TIMEOUT_MS } from "../config/timeouts";
+import { request } from "./http";
+import type { ApiResult } from "./http";
+import type { Disbursement, DisbursementRequest, FarmerBalance } from "./types";
+
+// Every Disbursement endpoint is isolated in this module. See docs/api-assumptions.md and
+// docs/open-contract-questions.md. Invariant 10: LactoLedger records payments, it never moves money.
+// Invariant 8: NO Collection Center id is ever sent; the backend scopes by the caller's JWT.
+// Bodies are built field by field from validated values. Multipart bodies use FormData and the
+// browser sets the Content-Type (with the boundary). File names are never logged or put in URLs.
+
+const disbursementPath = (id: string) => `/api/v1/disbursements/${encodeURIComponent(id)}`;
+
+/* ------------------------------------------------------------------ */
+/* Defined in the SRS (§4.3.4). Backend NOT implemented yet.           */
+/* ------------------------------------------------------------------ */
+
+// POST /api/v1/disbursements. Admin only. 201 = new Disbursement in INITIATED (the Ledger is NOT
+// changed yet). The Idempotency-Key header is a PROPOSED extension of ADR-0007 (not in the SRS).
+export async function createDisbursement(
+  body: DisbursementRequest,
+  idempotencyKey: string,
+): Promise<Disbursement> {
+  const payload: DisbursementRequest = {
+    farmerId: body.farmerId,
+    method: body.method,
+    amount: body.amount,
+    date: body.date,
+    frequencyContext: body.frequencyContext,
+  };
+  const { data } = await request<Disbursement>("/api/v1/disbursements", {
+    method: "POST",
+    body: payload,
+    headers: { "Idempotency-Key": idempotencyKey },
+  });
+  return data;
+}
+
+// PUT /api/v1/disbursements/:id/proof-of-payment. multipart/form-data, field `proofFile`.
+// 200 = the Disbursement, now CONFIRMED (the server goes INITIATED, PROOF_UPLOADED, CONFIRMED in one call).
+export async function uploadProofOfPayment(id: string, file: File): Promise<Disbursement> {
+  const form = new FormData();
+  form.append("proofFile", file);
+  const { data } = await request<Disbursement>(`${disbursementPath(id)}/proof-of-payment`, {
+    method: "PUT",
+    body: form,
+    timeoutMs: UPLOAD_TIMEOUT_MS,
+  });
+  return data;
+}
+
+// POST /api/v1/disbursements/:id/reversal. multipart/form-data: `justificationFile` + `reason`.
+// 201 = the new Reversal Disbursement linked to the original. Idempotency-Key: PROPOSED (see above).
+// TBD-03: the Reversal is self-approved by the same Admin (DISB.8, currently adopted).
+export async function createReversal(
+  id: string,
+  input: { reason: string; justificationFile: File },
+  idempotencyKey: string,
+): Promise<Disbursement> {
+  const form = new FormData();
+  form.append("reason", input.reason);
+  form.append("justificationFile", input.justificationFile);
+  const { data } = await request<Disbursement>(`${disbursementPath(id)}/reversal`, {
+    method: "POST",
+    body: form,
+    headers: { "Idempotency-Key": idempotencyKey },
+    timeoutMs: UPLOAD_TIMEOUT_MS,
+  });
+  return data;
+}
+
+/* ------------------------------------------------------------------ */
+/* ASSUMED (not in the SRS, flagged for the owner).                    */
+/* ------------------------------------------------------------------ */
+
+// ASSUMED: GET /api/v1/disbursements?page&limit&status&farmerId, scoped by the caller's center,
+// newest first.
+export function listDisbursements({
+  page,
+  limit,
+  status,
+  farmerId,
+  signal,
+}: {
+  page: number;
+  limit: number;
+  status?: string;
+  farmerId?: string;
+  signal?: AbortSignal;
+}): Promise<ApiResult<Disbursement[]>> {
+  const query = new URLSearchParams({ page: String(page), limit: String(limit) });
+  if (status) query.set("status", status);
+  if (farmerId) query.set("farmerId", farmerId);
+  return request<Disbursement[]>(`/api/v1/disbursements?${query.toString()}`, { signal });
+}
+
+// ASSUMED: GET /api/v1/disbursements/:id
+export async function getDisbursement(id: string, signal?: AbortSignal): Promise<Disbursement> {
+  const { data } = await request<Disbursement>(disbursementPath(id), { signal });
+  return data;
+}
+
+// ASSUMED: POST /api/v1/disbursements/:id/flag, body { reason } (max 500, B.6 dispute_reason
+// VARCHAR(500)). Moves a CONFIRMED record to DISPUTED/FLAGGED and returns the updated record.
+export async function flagDisbursement(id: string, reason: string): Promise<Disbursement> {
+  const { data } = await request<Disbursement>(`${disbursementPath(id)}/flag`, {
+    method: "POST",
+    body: { reason },
+  });
+  return data;
+}
+
+// ASSUMED: GET /api/v1/farmers/:farmerId/ledger returning { farmerId, balance }. Display only.
+export async function getFarmerBalance(
+  farmerId: string,
+  signal?: AbortSignal,
+): Promise<FarmerBalance> {
+  const { data } = await request<FarmerBalance>(
+    `/api/v1/farmers/${encodeURIComponent(farmerId)}/ledger`,
+    { signal },
+  );
+  return data;
+}
