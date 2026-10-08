@@ -90,17 +90,40 @@ export function validateIntakeForm(values: IntakeFormValues): IntakeFieldErrors 
 
 // The ONLY place a decimal string becomes a number. Exact for the validated ranges: at most
 // 10 significant digits (8+2, 4+2, 3+2) is far below 2^53, and JSON.stringify prints the same
-// digits back. No arithmetic is done on the result. Call only after validateIntakeForm passed.
+// digits back. No arithmetic is done on the result. Call only after validation passed.
+function decimalToNumber(text: string): number {
+  return Number(text.trim())
+}
+
+export interface IntakeStrings {
+  farmerId: string
+  collectionCenterId: string
+  volume: string
+  lr: string
+  fat: string
+}
+
+// Used by the online form path and by the queue sync (page and Service Worker).
+export function toIntakeRequestFromStrings(strings: IntakeStrings): IntakeRequest {
+  return {
+    farmerId: strings.farmerId,
+    collectionCenterId: strings.collectionCenterId,
+    volumeLiters: decimalToNumber(strings.volume),
+    lr: decimalToNumber(strings.lr),
+    fatPercent: decimalToNumber(strings.fat),
+  }
+}
+
 export function toIntakeRequest(
   values: IntakeFormValues,
   collectionCenterId: string,
 ): IntakeRequest {
   if (!values.farmer) throw new Error('toIntakeRequest needs a validated Farmer')
-  return {
+  return toIntakeRequestFromStrings({
     farmerId: values.farmer.farmerId,
     collectionCenterId,
-    volumeLiters: Number(values.volume.trim()),
-    lr: Number(values.lr.trim()),
-    fatPercent: Number(values.fat.trim()),
-  }
+    volume: values.volume,
+    lr: values.lr,
+    fat: values.fat,
+  })
 }
