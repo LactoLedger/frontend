@@ -77,3 +77,39 @@ a, button {
 }
 .field-input[aria-invalid='true'] { border-color: var(--color-error); }
 .field-error { color: var(--color-error); font-size: 0.9rem; }
+
+.field-textarea {
+  min-height: 6rem;
+  padding-top: 0.5rem;
+  padding-bottom: 0.5rem;
+}
+
+/* Table on wide screens, one card per row on small screens (no horizontal scrolling). */
+@media (max-width: 47.99rem) {
+  .responsive-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+  .responsive-table tr {
+    display: block;
+    margin-bottom: 0.5rem;
+    padding: 0.5rem 0.75rem;
+    background: #fff;
+    border: 1px solid var(--color-border);
+    border-radius: 6px;
+  }
+  .responsive-table td {
+    display: block;
+    padding: 0.15rem 0;
+  }
+  .responsive-table td[data-label]::before {
+    content: attr(data-label) ": ";
+    font-weight: 600;
+  }
+}
+.responsive-table { width: 100%; border-collapse: collapse; }
+.responsive-table th { text-align: left; padding: 0.5rem; border-bottom: 1px solid var(--color-border); }
+.responsive-table td { padding: 0.5rem; border-bottom: 1px solid var(--color-border); }
