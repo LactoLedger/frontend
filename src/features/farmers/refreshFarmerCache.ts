@@ -2,6 +2,7 @@ import { createApiError } from '../../api/errors'
 import { listFarmers } from '../../api/farmersApi'
 import type { CachedFarmer } from './farmerCache'
 import { farmerCache } from './farmerCache'
+import { currentFarmerEpoch } from './farmerEpoch'
 
 const PAGE_LIMIT = 100
 export const MAX_FARMER_PAGES = 200 // hard safety cap
@@ -12,6 +13,7 @@ export async function refreshFarmerCache(
   collectionCenterId: string,
   signal?: AbortSignal,
 ): Promise<number> {
+  const startedInEpoch = currentFarmerEpoch()
   const collected: CachedFarmer[] = []
   let page = 1
   let totalPages: number
@@ -36,6 +38,9 @@ export async function refreshFarmerCache(
   } while (page <= totalPages)
 
   signal?.throwIfAborted()
+  if (currentFarmerEpoch() !== startedInEpoch) {
+    throw new DOMException('Session ended during refresh', 'AbortError')
+  }
   await farmerCache.replaceAll(collectionCenterId, collected)
   return collected.length
 }
