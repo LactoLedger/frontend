@@ -1,12 +1,19 @@
 import { useId } from "react";
-import type { Ref } from "react";
+import type { ReactNode, Ref } from "react";
 import type { SelectOption } from "./SelectField";
+
+export interface RadioOption extends SelectOption {
+  /** Disables this option only (the group-level `disabled` disables all of them). */
+  disabled?: boolean;
+  /** Extra text or a link shown under the option, for example why it is disabled. */
+  note?: ReactNode;
+}
 
 interface RadioGroupFieldProps {
   legend: string;
   /** null = nothing chosen (no preselected value). */
   value: string | null;
-  options: SelectOption[];
+  options: RadioOption[];
   onChange: (value: string) => void;
   hint?: string;
   error?: string | null;
@@ -41,20 +48,23 @@ export default function RadioGroupField({
         </p>
       )}
       {options.map((option, index) => (
-        <label key={option.value} className="flex min-h-[44px] items-center gap-3">
-          <input
-            ref={index === 0 ? firstInputRef : undefined}
-            type="radio"
-            name={id}
-            value={option.value}
-            checked={value === option.value}
-            disabled={disabled}
-            onChange={() => onChange(option.value)}
-            aria-invalid={error ? true : undefined}
-            className="h-5 w-5"
-          />
-          {option.label}
-        </label>
+        <div key={option.value}>
+          <label className="flex min-h-[44px] items-center gap-3">
+            <input
+              ref={index === 0 ? firstInputRef : undefined}
+              type="radio"
+              name={id}
+              value={option.value}
+              checked={value === option.value}
+              disabled={disabled || option.disabled}
+              onChange={() => onChange(option.value)}
+              aria-invalid={error ? true : undefined}
+              className="h-5 w-5"
+            />
+            {option.label}
+          </label>
+          {option.note && <p className="ml-8 text-sm text-secondary">{option.note}</p>}
+        </div>
       ))}
       <p id={errorId} role="alert" className="field-error">
         {error}
