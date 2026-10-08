@@ -1,6 +1,11 @@
 import { NavLink, Outlet } from 'react-router-dom'
 import { useAuth } from '../../auth/useAuth'
 import { useOnlineStatus } from '../../hooks/useOnlineStatus'
+import { discardDraftsUntilNextMount } from '../../features/intake/intakeDraft'
+import QueueBadge from '../../features/intake/queue/QueueBadge'
+import { useIntakeQueue } from '../../features/intake/queue/useIntakeQueue'
+import { useQueueAutoFlush } from '../../features/intake/queue/useQueueAutoFlush'
+import UpdateBanner from './UpdateBanner'
 
 const NAV_ITEMS = [
   { to: '/intake/new', label: 'Intake' },
@@ -14,6 +19,21 @@ const NAV_ITEMS = [
 export default function StaffShell() {
   const { center, centerNotice, refreshCenter, logout } = useAuth()
   const online = useOnlineStatus()
+  const { unsent } = useIntakeQueue()
+  useQueueAutoFlush()
+
+  function handleLogout() {
+    if (unsent > 0) {
+      const ok = window.confirm(
+        unsent === 1
+          ? '1 Intake is saved on this device and not sent yet. It stays on this device and is sent after you sign in again. Log out anyway?'
+          : `${unsent} Intakes are saved on this device and not sent yet. They stay on this device and are sent after you sign in again. Log out anyway?`,
+      )
+      if (!ok) return
+    }
+    discardDraftsUntilNextMount() // typed, unsaved values must not reach the next person
+    void logout()
+  }
 
   return (
     <div className="flex min-h-screen flex-col md:flex-row-reverse">
@@ -38,11 +58,13 @@ export default function StaffShell() {
             >
               {online ? 'Online' : 'Offline'}
             </span>
-            <button type="button" className="btn btn-secondary" onClick={() => void logout()}>
+            <QueueBadge />
+            <button type="button" className="btn btn-secondary" onClick={handleLogout}>
               Log out
             </button>
           </div>
         </header>
+        <UpdateBanner />
         {centerNotice && (
           <div className="flex flex-wrap items-center gap-3 bg-accent-tint px-4 py-1 text-sm text-secondary" role="status">
             <p>Could not load your Collection Center: {centerNotice}</p>
