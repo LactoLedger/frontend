@@ -79,6 +79,27 @@ export const farmerCache = {
     })
   },
 
+  /**
+   * Adds or updates one Farmer, ONLY when a cache for this center already exists (otherwise a
+   * later full refresh would not know it is partial). `refreshedAt` stays unchanged.
+   */
+  upsert(collectionCenterId: string, farmer: CachedFarmer): Promise<void> {
+    return withDb(async (db) => {
+      const tx = db.transaction(['farmers', 'meta'], 'readwrite')
+      const meta = await tx.objectStore('meta').get('meta')
+      if (!meta || meta.collectionCenterId !== collectionCenterId) {
+        await tx.done
+        return
+      }
+      await tx.objectStore('farmers').put({
+        farmerId: farmer.farmerId,
+        mobileNumber: farmer.mobileNumber,
+        registrationComplete: farmer.registrationComplete,
+      })
+      await tx.done
+    })
+  },
+
   /** The cache for this Collection Center. A cache from another center is cleared and treated as empty. */
   async loadForCenter(
     collectionCenterId: string,
