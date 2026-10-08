@@ -80,6 +80,7 @@ export default function InquiryList() {
               {!done && isAdmin && (
                 <ReplyComposer
                   inquiryId={loadedItem.inquiryId}
+                  onUnknownOutcome={reload}
                   onReplied={(updated) => {
                     setReplied((current) => ({ ...current, [loadedItem.inquiryId]: updated }));
                     setNotices((current) => ({ ...current, [loadedItem.inquiryId]: true }));
