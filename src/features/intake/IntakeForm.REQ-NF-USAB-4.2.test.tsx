@@ -6,7 +6,7 @@ import { server } from '../../mocks/server'
 import { MOCK_FARMERS } from '../../mocks/handlers'
 import { renderApp, seedSession } from '../../test/renderApp'
 import { farmerCache } from '../farmers/farmerCache'
-import { takeDraft } from './intakeDraft'
+import { armDrafts, clearDraft } from './intakeDraft'
 
 const INTAKES = '*/api/v1/intakes'
 // MOCK_FARMERS[1] has consent; MOCK_FARMERS[3] does not.
@@ -23,7 +23,8 @@ function setOnline(value: boolean) {
 
 afterEach(() => {
   setOnline(true)
-  takeDraft() // the in-memory draft is module state: do not leak it between tests
+  clearDraft() // the in-memory draft is module state: do not leak it between tests
+  armDrafts()
 })
 
 const created = (record: Record<string, unknown> = { nf: 0, snf: 0, payoutAmount: 0 }) =>
@@ -159,7 +160,7 @@ describe('IntakeForm submission', () => {
     await fillMeasurements(user)
     await user.click(save())
     const heading = await screen.findByRole('heading', { name: 'Intake saved' })
-    expect(heading).toHaveFocus()
+    await waitFor(() => expect(heading).toHaveFocus())
     const card = heading.closest('section') as HTMLElement
     expect(within(card).getByText('Calculated by the server')).toBeInTheDocument()
     expect(within(card).getByText('1.50')).toBeInTheDocument()
@@ -206,21 +207,19 @@ describe('IntakeForm submission', () => {
     expect(await screen.findByText('You cannot record Intakes for this Collection Center.')).toBeInTheDocument()
   })
 
-  it('keeps the values and shows the retry message on a network failure', async () => {
+  it('saves on the device and says it will be sent automatically on a network failure (REQ-NF-RELY-5.1)', async () => {
     server.use(http.post(INTAKES, () => HttpResponse.error()))
     const user = await openForm()
     await pickFarmer(user)
     await fillMeasurements(user)
     await user.click(save())
-    expect(
-      await screen.findByText('Not saved. Your entries are kept. Check your connection and try again.'),
-    ).toBeInTheDocument()
-    expect(field('Milk volume (liters)')).toHaveValue('20')
-    expect(field('Fat %')).toHaveValue('4.5')
-    expect(farmerBox()).toHaveValue(GOOD)
+    const heading = await screen.findByRole('heading', { name: 'Saved on this device' })
+    await waitFor(() => expect(heading).toHaveFocus())
+    expect(screen.getByText('Saved on this device. It will be sent automatically.')).toBeInTheDocument()
+    expect(await screen.findByText('Waiting to send')).toBeInTheDocument()
   })
 
-  it('sends nothing offline and keeps the values', async () => {
+  it('sends nothing offline and says it is saved on the device (REQ-NF-RELY-5.1)', async () => {
     const counter = countingIntakes()
     const user = await openForm()
     await pickFarmer(user)
@@ -228,22 +227,21 @@ describe('IntakeForm submission', () => {
     setOnline(false)
     await user.click(save())
     expect(
-      await screen.findByText(
-        'You are offline. Saving offline arrives in the next update. Your entries are kept.',
-      ),
+      await screen.findByText('Saved on this device. It will be sent when you are back online.'),
     ).toBeInTheDocument()
     expect(counter.calls).toBe(0)
-    expect(field('LR (lactometer reading)')).toHaveValue('28')
+    expect(screen.queryByText(/arrives in the next update/)).not.toBeInTheDocument()
   })
 
-  it('restores typed values after a 401 sends staff to /login and back', async () => {
-    server.use(http.post(INTAKES, () => HttpResponse.json({ success: false, error: 'x' }, { status: 401 })))
-    const user = await openForm()
+  it('restores typed values after the session expires while typing (REQ-NF-USAB-4.3)', async () => {
+    await seedSession('COLLECTION_CENTER_ADMIN', 2500)
+    renderApp('/intake/new')
+    await screen.findByText(/Farmer list updated/)
+    const user = userEvent.setup()
     await pickFarmer(user)
     await fillMeasurements(user)
-    await user.click(save())
 
-    expect(await screen.findByRole('heading', { name: 'Staff/Admin Login' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Staff/Admin Login' }, { timeout: 4000 })).toBeInTheDocument()
     await user.type(screen.getByLabelText('Username'), 'demo-admin')
     await user.type(screen.getByLabelText('Password'), 'demo-password')
     await user.click(screen.getByRole('button', { name: 'Sign in' }))
