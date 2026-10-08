@@ -1,0 +1,46 @@
+# Open contract questions (for the owner)
+
+One page, all five stages. Each row says what the frontend ASSUMES, the file that isolates the assumption (so a change is a one-file edit), and what must be decided or built in the backend or the SRS. "PROPOSED" means the frontend and the mocks already behave this way, but the SRS and the backend do not say so yet.
+
+## A. Endpoints and headers that are not in the SRS or not built
+
+| # | Item | What the frontend assumes | Isolated in | Needs (backend / SRS) |
+|---|---|---|---|---|
+| 1 | `Idempotency-Key` header on `POST /api/v1/intakes` (ADR-0007) | UUID v4 created at Save and sent unchanged on every attempt; first request 201, replay 200 with the original record, same key with a different body 409, missing key 400 | `src/features/intake/queue/sendIntake.ts`, `src/features/intake/intakeSubmitter.ts` | Add to SRS 4.3.4; implement; decide key retention (TBD-24). Production CORS must allow the header |
+| 2 | `X-Recorded-At` header on `POST /api/v1/intakes` | ISO 8601 UTC captured at Save; an implausible value is ignored (server receipt time used), never an error | same as above | Add to SRS; implement; decide the tolerance (TBD-25) |
+| 3 | `POST /api/v1/intakes` success body and decimal wire format | 2xx with the created record including `nf`, `snf`, `payoutAmount`; request decimals as JSON numbers; response decimals number or string, shown as received | `src/api/intakesApi.ts`, `src/api/types.ts`, `src/features/intake/classifyIntakeResult.ts` | Epic 5: confirm the body fields and whether decimals are numbers or strings |
+| 4 | On-device retention of queued Intakes (TBD-26) | Synced records visible 24 h, a record stuck "syncing" re-sent after 2 min with the same key, 5 server errors before "failed" | `src/features/intake/queue/queueConfig.ts` | Decide retention and the retry policy |
+| 5 | Inquiry list `GET /api/v1/inquiries?page&limit` | Scoped by the JWT center, newest first, items `inquiryId, farmerId, inquiryText, submissionTimestamp, replyText, replyTimestamp` (plus optional `status`, `collectionCenterId`) | `src/api/inquiriesApi.ts` | Add to SRS 4.3.4 (the query service exists, the controller does not) |
+| 6 | Inquiry reply `PUT /api/v1/inquiries/:id/reply` | SRS body `{ replyText }`; 404 for an unknown id is assumed; the call is NOT idempotent, so after an unknown outcome the UI reloads and asks the Admin to check | `src/api/inquiriesApi.ts`, `src/features/inquiries/ReplyComposer.tsx` | Implement; consider an idempotency key so a retry cannot send the Farmer two SMS messages |
+| 7 | Inquiry status values (TBD-17) | None used: "Replied" when `replyText` is present, otherwise "Open" | `src/features/inquiries/InquiryList.tsx` | Decide the status values |
+| 8 | Disbursement list `GET /api/v1/disbursements?page&limit&status&farmerId` | Scoped by the JWT center, newest first; record fields per SRS B.6 in camelCase (`disbursementId, farmerId, method, amount, status` required; `initiatingStaffId, date, frequencyContext, disputeReason, reversalOfDisbursementId, createdAt, updatedAt` optional); `amount` number or string | `src/api/disbursementsApi.ts`, `src/api/types.ts` | Add to SRS 4.3.4; implement; confirm the field names and the wire format of `amount` |
+| 9 | Disbursement detail `GET /api/v1/disbursements/:id` | One record, 404 if not found or not of the caller's center | `src/api/disbursementsApi.ts` | Add to SRS; implement |
+| 10 | Flag `POST /api/v1/disbursements/:id/flag` | Body `{ reason }` (required, at most 500 characters); CONFIRMED moves to DISPUTED/FLAGGED and the updated record is returned; 400 if not CONFIRMED | `src/api/disbursementsApi.ts`, `src/features/disbursements/FlagForm.tsx` | Add to SRS (the SRS says a CONFIRMED Disbursement can be flagged but names no endpoint). Decide whether the new status is DISPUTED or FLAGGED (the enum has both; the UI treats them as one) |
+| 11 | Balance read `GET /api/v1/farmers/:farmerId/ledger` | Returns `{ farmerId, balance }`; display only; any failure shows "Balance not available" | `src/api/disbursementsApi.ts` | Add to SRS (Ledger read); implement; decide who may read it |
+| 12 | `Idempotency-Key` on `POST /api/v1/disbursements` and `POST /api/v1/disbursements/:id/reversal` (PROPOSED extension of ADR-0007) | One key per intent: created on the first attempt, reused only for a retry after an unknown outcome with identical values, regenerated after any definitive result or when a field changes. Replay 200 with the original, same key and different body 409, missing key 400 | `src/features/shared/intentKey.ts`, `src/api/disbursementsApi.ts` | Add to SRS and ADR-0007; implement; retention (TBD-24); CORS must allow the header |
+| 13 | A second Reversal for the same original | The client hides the action once a Reversal is known, but a retry or a second Admin could still send another | `src/features/disbursements/DisbursementDetail.tsx` | REQUIRED in the backend: a unique `reversal_of_disbursement_id`, otherwise two Reversals would double-credit the Ledger |
+| 14 | Proof of Payment and justification size limit | 10 MB (`PROOF_MAX_BYTES`), types PDF, JPEG, PNG only (client checks declared type or extension AND the first bytes); HTTP 413 means "File too large" | `src/features/disbursements/proofFile.ts` | Decide the real limit and put it in the SRS. Raise Spring's multipart limits (`spring.servlet.multipart.max-file-size` and `max-request-size`, default 1 MB) and the reverse proxy's (Nginx `client_max_body_size`, default 1 MB). Make the backend also validate type by content |
+| 15 | Upload time | 120 s per upload (`UPLOAD_TIMEOUT_MS`); a timeout is an UNKNOWN outcome, never "failed" | `src/config/timeouts.ts` | Check that the proxy's read and send timeouts allow it |
+| 16 | Disbursement cadence (REQ-FUNC-DISB.11) | There is no source for a Collection Center's configured cadence (the Collection Center has only name and region, FARMCC.5), so the form has an explicit Weekly/Monthly choice with NO default | `src/features/disbursements/NewDisbursementForm.tsx` | Decide where the cadence is configured (and add it to the Collection Center), or drop `frequencyContext` from the request |
+| 17 | A correcting Disbursement is not linked to the Reversal | Shown through "Show this Farmer's history" (`?farmer=`), in date order | `src/features/disbursements/DisbursementDetail.tsx` | Decide whether the schema should link a correcting Disbursement to the Reversal (REQ-FUNC-DISB.10 wants it visible in the audit history) |
+| 18 | State of the original after its Reversal, and of the Reversal record | The Reversal record is CONFIRMED on creation and cannot be flagged; the original keeps its DISPUTED/FLAGGED status | `src/features/disbursements/disbursementStatus.ts` | Confirm both |
+| 19 | Error bodies | Logic uses the HTTP status only; only the `error` text is read for display; the old two-field body is tolerated | `src/api/http.ts`, `src/api/errors.ts` | Decide whether all error bodies move to the full envelope |
+| 20 | Disbursement amount currency | None shown: amounts appear exactly as received, with no currency symbol | `src/features/disbursements/labels.ts` | Decide the currency and whether the server formats it |
+| 21 | Viewing a stored Proof of Payment | Out of scope: the UI only uploads | none | Decide how an Admin may view or download a stored proof (and who may) |
+
+## B. TBD items the frontend touches (all still OPEN)
+
+| TBD | Where it shows up in the frontend | What the frontend does for now |
+|---|---|---|
+| TBD-03 | Reversal approval (`ReversalForm`) | Self-approved by the same Admin (DISB.8, currently adopted). No second approver UI; if decided otherwise, `ReversalForm` gains an approval state |
+| TBD-06 | Session length | Never hardcoded: the client uses `expiresAt` from the login response |
+| TBD-07 | Staff and Admin permissions | Create, upload proof, flag and Reversal are Admin only in the UI (DISB.1/.6/.7 and the SRS 403 text). Staff see lists and details read-only. Farmer actions are open to both (as the backend is). Every action also handles 403 |
+| TBD-11 | Styling framework | Tailwind CSS assumed (tokens in `src/index.css`) |
+| TBD-12 | Accessibility level | NO WCAG level is claimed anywhere. axe-core runs on every Staff view; colour contrast needs a manual check |
+| TBD-16 | Bank account format | Only the documented limits are enforced (name and holder at most 100 characters, number at most 50 characters and 150 bytes) |
+| TBD-17 | Inquiry status values | See row 7 |
+| TBD-18 | Bootstrapping a Collection Center's first Admin | A Collection Center created through the API is not visible to its creator and has no Admin yet; the UI says so |
+| TBD-23 | Password policy | 8 characters minimum, 72 bytes maximum (backend assumptions); the client enforces only those two |
+| TBD-24 | Idempotency key retention | See rows 1 and 12 |
+| TBD-25 | `X-Recorded-At` tolerance | See row 2 |
+| TBD-26 | On-device retention of queued Intakes | See row 4 |
