@@ -1,0 +1,84 @@
+# Frontend security notes
+
+Written at the end of Stage 5. This is an engineering note, not a compliance statement: nothing here claims legal compliance (PDPA or otherwise). Anything that could not be verified is marked **UNVERIFIED**.
+
+## 1. Result of the security pass (Stage 5)
+
+| Check | Result |
+|---|---|
+| `console.*` calls | None in app code (only tests spy on `console`). No token, request body, file content, file name or PII is logged anywhere |
+| Tokens or PII in URLs | None. List URLs carry only `page`, `limit`, `status`, `farmer` (a system ID, never a mobile number), `d` (a record ID), `search` (a mobile prefix typed by Staff, Farmers list only). File names are never put in a URL (tested) |
+| `localStorage` / `sessionStorage` | Not used by app code. `tokenStore.ts` mentions localStorage only in a comment. Tests assert nothing is written there while a Proof of Payment is uploaded |
+| `dangerouslySetInnerHTML`, `innerHTML`, `eval`, `new Function`, `document.write` | None |
+| Mock code in production | `src/mocks` is loaded only through a dynamic import behind `import.meta.env.DEV && VITE_USE_MOCKS === 'true'`. `scripts/check-dist.mjs` (part of `npm run verify`) fails if `dist` contains `mockServiceWorker`, MSW code, mock data or `VITE_USE_MOCKS`, or if the Service Worker precaches a mock file. **Finding fixed in Stage 5:** before it, `public/mockServiceWorker.js` was copied into `dist/` (only excluded from the precache). A small Vite plugin in `vite.config.ts` now deletes it from every production build |
+| `npm audit` | 0 vulnerabilities at the time of writing (no `--force` was used). Re-run before each release |
+| Third-party origins | None. System fonts only, no CDN, no analytics, no web fonts. The only network target is the API |
+
+## 2. Token storage trade-off
+
+The Staff/Admin Bearer token is stored in IndexedDB (`lactoledger-auth`, record `session`, with `role` and `expiresAt`), plus the own Collection Center (`center`). IndexedDB is used because the Service Worker must send the token during Background Sync and cannot read memory or localStorage. The cost: any script that runs in the app's origin can read the token (the same exposure as localStorage). An HttpOnly cookie would avoid that but needs a backend change (CSRF protection, same-site API) and would not work for the Service Worker the same way. The storage is behind one file (`src/auth/tokenStore.ts`) so it can be swapped.
+
+## 3. What an XSS bug could reach
+
+If an attacker ran script in the app's origin, they could:
+
+- read the Bearer token, role and expiry (`lactoledger-auth`) and use the API as that user until the token expires (the session length comes from the server, TBD-06);
+- read the cached Farmer list (`lactoledger-farmers`: Farmer ID, full mobile number, registration flag, for the user's own Collection Center only);
+- read queued and recently synced Intakes (`lactoledger-queue`: Farmer ID, last 4 digits of the mobile number, Intake measurements, idempotency key, recorded-at time, and for synced records the server's `nf`, `snf` and `payoutAmount`);
+- read whatever the open page shows (Disbursements, amounts, balances, Inquiries) and perform any action the logged-in user may perform, including recording a Disbursement or a Reversal;
+- read a Proof of Payment or justification file while it is in memory for an upload (files are never written to storage).
+
+They could NOT read a full bank account number (the server never returns one after saving, and the client clears the field after every submit and never stores it), and the Service Worker never caches API responses.
+
+Defences in the code: no `dangerouslySetInnerHTML`, no `eval`, all text rendered through React, bodies built field by field from validated values, no third-party scripts. The main remaining defence is a strict Content-Security-Policy (next section).
+
+## 4. Recommended production headers (reverse proxy)
+
+Derived from what the built app actually loads (`dist/index.html`, the manifest and `sw.js`): one module script and one stylesheet from the same origin, a manifest, icons, a same-origin Service Worker, `fetch` calls to the API, and `blob:` URLs for the Proof of Payment image preview. There are no inline scripts and no inline `<style>` blocks in `dist/index.html`, and no `style=` props in the source.
+
+```
+Content-Security-Policy:
+  default-src 'self';
+  script-src 'self';
+  style-src 'self';
+  img-src 'self' blob:;
+  font-src 'self';
+  connect-src 'self' https://api.example.org;
+  manifest-src 'self';
+  worker-src 'self';
+  object-src 'none';
+  base-uri 'self';
+  form-action 'self';
+  frame-ancestors 'none'
+Strict-Transport-Security: max-age=31536000; includeSubDomains
+X-Content-Type-Options: nosniff
+Referrer-Policy: no-referrer
+Cross-Origin-Opener-Policy: same-origin
+Permissions-Policy: geolocation=(), microphone=(), payment=()
+```
+
+- Replace `https://api.example.org` with the real API origin (`VITE_API_BASE_URL`). If the API is served from the same origin through the proxy, use `'self'` only.
+- **UNVERIFIED:** the policy has not been enforced against the running app in a real browser. Deploy it first as `Content-Security-Policy-Report-Only` and read the reports before enforcing. In particular check: React setting inline styles through the DOM (allowed by CSP when done through CSSOM, blocked when done through the `style` attribute: no `style=` props exist in the source, but this was not checked in a browser), the Workbox Service Worker, and `blob:` previews.
+- **UNVERIFIED:** `Permissions-Policy` does not list `camera`. "Take a photo" uses `<input type="file" capture>`, which opens the phone's camera app and does not call `getUserMedia`; whether any browser asks for a camera permission in this flow was not verified on a device.
+- Caching of the static files: `Cache-Control: no-cache` for `/index.html`, `/sw.js` and `/manifest.webmanifest` (so an update is noticed), `Cache-Control: public, max-age=31536000, immutable` for `/assets/*` (hashed file names). Serve `/sw.js` from the site root with a JavaScript MIME type.
+- The API should send `Cache-Control: no-store` on every authenticated response (backend).
+- CORS (backend): allow the app origin and the request headers `Authorization`, `Content-Type`, `Idempotency-Key` and `X-Recorded-At`. In dev and in `vite preview` the `/api` proxy makes requests same-origin, so this is not exercised there.
+- Upload limits (backend and proxy): raise Spring's multipart limits and Nginx `client_max_body_size` to at least `PROOF_MAX_BYTES` (10 MB, an assumption), and make sure the proxy timeouts allow the 120 s `UPLOAD_TIMEOUT_MS`.
+
+## 5. What logout (and expiry, and a 401) clears
+
+`AuthProvider.endSession` clears the in-memory session, then `tokenStore.clearAuth()` (the `session` and `center` records), then runs the registered session-end cleanups: the Farmer cache is cleared (`farmerCache.clear()`, after an epoch bump so an in-flight refresh cannot write afterwards). A failing cleanup never blocks logout. Disbursement data, Inquiry data and Proof of Payment files live in memory only, so they disappear when the view unmounts.
+
+## 6. What stays on the device after logout
+
+- **The offline Intake queue** (`lactoledger-queue`) survives logout and session expiry on purpose, so no Intake is lost (REQ-NF-RELY-5.2). It holds the Collection Center ID, Farmer ID, the last 4 digits of the mobile number, the measurements, the idempotency key and the recorded-at time. How long it may stay is TBD-26 (OPEN): synced records are pruned after 24 hours, `pending` and `failed` ones stay until sent or discarded by the user. On a shared device this is personal data that outlives the session: decide a policy before real use.
+- The app shell in the Service Worker precache (public files only: scripts, CSS, icons, manifest).
+- No Proof of Payment file, no balance, no Disbursement, no Inquiry, no token and no mobile number list remains.
+
+## 7. Service Worker caching rules
+
+- `precacheAndRoute(self.__WB_MANIFEST)`: only the built static files (14 entries at the time of writing; `npm run verify` prints the count and fails if a mock file is listed).
+- A navigation route serves `index.html` for page loads (so `/intake/new` opens offline) and explicitly **denies `/api/`**.
+- **No runtime caching of API responses at all**: stale or authorised data must never come from a cache. Offline reads show only what is already on screen.
+- Update strategy `prompt`: a banner asks before a new version takes over, so half-typed entries are never lost to an automatic reload.
+- The Service Worker reads the Bearer token from IndexedDB for Background Sync of queued Intakes; it never touches Disbursements (Disbursement actions are online only).
