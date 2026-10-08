@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import { useIntakeQueue } from './useIntakeQueue'
 
 const plural = (n: number) => (n === 1 ? 'Intake' : 'Intakes')
@@ -15,13 +16,18 @@ export default function QueueBadge() {
   if (chips.length === 0) chips.push({ symbol: '✓', text: 'All Intakes sent', tone: 'bg-success-tint text-success' })
 
   return (
-    <span className="flex flex-wrap gap-1" data-testid="queue-badge">
+    <Link
+      to="/intake/new#saved-intakes"
+      aria-label={`Saved Intakes: ${chips.map((chip) => chip.text).join(', ')}`}
+      className="flex min-h-[44px] flex-wrap items-center gap-1 no-underline"
+      data-testid="queue-badge"
+    >
       {chips.map((chip) => (
         <span key={chip.text} className={`rounded-full px-3 py-1 text-sm font-medium ${chip.tone}`}>
           <span aria-hidden="true">{chip.symbol} </span>
           {chip.text}
         </span>
       ))}
-    </span>
+    </Link>
   )
 }
