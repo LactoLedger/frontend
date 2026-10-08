@@ -194,7 +194,8 @@ export async function flushOne(deps: SyncDeps, key: string): Promise<FlushOneRes
   }
   const claimed = await deps.queue.claim(key, deps.now())
   if (!claimed) {
-    return { state: current, record: null, stoppedBecause: 'done', held: false }
+    // Someone else is (or was) sending it: report what the queue says now, not the old snapshot.
+    return { state: await deps.queue.get(key), record: null, stoppedBecause: 'done', held: false }
   }
   const outcome = await attempt(deps, session, claimed)
   const state = await deps.queue.get(key)
