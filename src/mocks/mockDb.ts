@@ -40,6 +40,22 @@ export interface MockInquiry {
   replyTimestamp: string | null;
 }
 
+// ASSUMED record shape (SRS B.6 in camelCase). Amounts are fixed fake values: mocks never compute.
+export interface MockDisbursement {
+  disbursementId: string;
+  farmerId: string;
+  method: "BANK" | "CASH";
+  amount: number | string;
+  status: string;
+  initiatingStaffId: string;
+  date: string;
+  frequencyContext: "WEEKLY" | "MONTHLY";
+  disputeReason: string | null;
+  reversalOfDisbursementId: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
 // About 25 fake Farmers. Mobile numbers share prefixes so "contains" search matters.
 // Every 7th Farmer (starting at 3) has no consent recorded.
 export function seedFarmers(): MockFarmer[] {
@@ -88,16 +104,73 @@ function seedInquiries(farmers: MockFarmer[]): MockInquiry[] {
   }));
 }
 
-export const db: { farmers: MockFarmer[]; staff: MockStaff[]; inquiries: MockInquiry[] } = {
+// IDs differ in their first 8 characters because the UI shows only that short form.
+export const disbursementId = (n: number) => `${String(n).padStart(8, "0")}-0000-4000-9000-000000000000`;
+
+// ASSUMED (the Disbursement list endpoint is not in the SRS). One record in every status plus one
+// Reversal pair (7 reverses 6). Ledger effects are never simulated.
+function seedDisbursements(farmers: MockFarmer[]): MockDisbursement[] {
+  const base = (
+    n: number,
+    farmerIndex: number,
+    amount: number | string,
+    status: string,
+    extra: Partial<MockDisbursement> = {},
+  ): MockDisbursement => ({
+    disbursementId: disbursementId(n),
+    farmerId: farmers[farmerIndex].farmerId,
+    method: "CASH",
+    amount,
+    status,
+    initiatingStaffId: "staff-1",
+    date: `2026-02-${String(n + 9).padStart(2, "0")}`,
+    frequencyContext: n % 2 === 0 ? "WEEKLY" : "MONTHLY",
+    disputeReason: null,
+    reversalOfDisbursementId: null,
+    createdAt: new Date(Date.UTC(2026, 1, 9 + n, 10, 0, 0)).toISOString(),
+    updatedAt: new Date(Date.UTC(2026, 1, 9 + n, 10, 0, 0)).toISOString(),
+    ...extra,
+  });
+  return [
+    base(1, 1, "800.50", "INITIATED"),
+    base(2, 2, 450, "PROOF_UPLOADED"),
+    base(3, 0, "1500.00", "CONFIRMED"),
+    base(4, 4, 2500, "DISPUTED", { disputeReason: "Paid the wrong Farmer." }),
+    base(5, 5, "300.00", "FLAGGED", { disputeReason: "Amount typed wrongly." }),
+    base(6, 6, 1200, "DISPUTED", { disputeReason: "Duplicate payment.", method: "BANK" }),
+    base(7, 6, 1200, "CONFIRMED", { reversalOfDisbursementId: disbursementId(6), method: "BANK" }),
+  ];
+}
+
+export const db: {
+  farmers: MockFarmer[];
+  staff: MockStaff[];
+  inquiries: MockInquiry[];
+  disbursements: MockDisbursement[];
+  /** Idempotency-Key -> what it created, so a replay returns the original record. */
+  idempotency: Map<string, { fingerprint: string; disbursementId: string }>;
+  /** How many Disbursement/Reversal records were created through the API (tests assert "exactly one"). */
+  createdCount: number;
+  /** Tests/dev: the NEXT create (Disbursement or Reversal) is saved, then the connection drops. */
+  dropNextResponse: boolean;
+} = {
   farmers: [],
   staff: [],
   inquiries: [],
+  disbursements: [],
+  idempotency: new Map(),
+  createdCount: 0,
+  dropNextResponse: false,
 };
 
 export function resetMockDb(): void {
   db.farmers = seedFarmers();
   db.staff = seedStaff();
   db.inquiries = seedInquiries(db.farmers);
+  db.disbursements = seedDisbursements(db.farmers);
+  db.idempotency = new Map();
+  db.createdCount = 0;
+  db.dropNextResponse = false;
 }
 
 resetMockDb();
