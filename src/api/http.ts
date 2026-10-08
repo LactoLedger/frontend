@@ -1,4 +1,5 @@
 import { API_BASE_URL } from "../config/env";
+import { DEFAULT_REQUEST_TIMEOUT_MS } from "../config/timeouts";
 import { createApiError } from "./errors";
 import type { Envelope, PageMeta } from "./types";
 
@@ -11,6 +12,8 @@ export interface RequestOptions {
   headers?: Record<string, string>;
   /** Explicit bearer token; overrides the token getter (needed inside the Service Worker). */
   token?: string;
+  /** Abort and report a network error after this long (default DEFAULT_REQUEST_TIMEOUT_MS). */
+  timeoutMs?: number;
 }
 
 export interface ApiResult<T> {
@@ -46,9 +49,23 @@ async function readEnvelope<T>(
   }
 }
 
+// A timeout is a network error; an abort by the caller stays an AbortError.
+function abortOrNetwork(timedOut: boolean, signal: AbortSignal): unknown {
+  if (!timedOut && signal.aborted) return new DOMException("Aborted", "AbortError");
+  return createApiError("network");
+}
+
 export async function request<T>(
   path: string,
-  { method = "GET", body, signal, auth = true, headers: extraHeaders, token: explicitToken }: RequestOptions = {},
+  {
+    method = "GET",
+    body,
+    signal,
+    auth = true,
+    headers: extraHeaders,
+    token: explicitToken,
+    timeoutMs = DEFAULT_REQUEST_TIMEOUT_MS,
+  }: RequestOptions = {},
 ): Promise<ApiResult<T>> {
   const headers: Record<string, string> = { Accept: "application/json" };
   for (const [name, value] of Object.entries(extraHeaders ?? {})) {
@@ -67,21 +84,35 @@ export async function request<T>(
     if (token) headers.Authorization = `Bearer ${token}`;
   }
 
+  // One controller linked to the caller's signal (no AbortSignal.any) plus a timeout.
+  const controller = new AbortController();
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, timeoutMs);
+  const onCallerAbort = () => controller.abort();
+  if (signal?.aborted) controller.abort();
+  else signal?.addEventListener("abort", onCallerAbort, { once: true });
+
   let response: Response;
+  let envelope: Envelope<T> | null;
   try {
     response = await fetch(`${API_BASE_URL}${path}`, {
       method,
       headers,
       body: payload,
-      signal,
+      signal: controller.signal,
     });
-  } catch (error) {
-    if (error instanceof DOMException && error.name === "AbortError")
-      throw error;
-    throw createApiError("network");
+    envelope = await readEnvelope<T>(response);
+  } catch {
+    throw abortOrNetwork(timedOut, controller.signal);
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener("abort", onCallerAbort);
   }
-
-  const envelope = await readEnvelope<T>(response);
+  // readEnvelope swallows errors, so an abort while reading the body shows up here.
+  if (controller.signal.aborted) throw abortOrNetwork(timedOut, controller.signal);
 
   if (!response.ok) {
     if (response.status === 401 && auth) unauthorizedHandler?.();
