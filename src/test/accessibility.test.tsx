@@ -1,0 +1,107 @@
+import { screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it } from "vitest";
+import { disbursementId } from "../mocks/mockDb";
+import { MOCK_FARMERS } from "../mocks/handlers";
+import { farmerCache } from "../features/farmers/farmerCache";
+import { axeViolations } from "./axe";
+import { renderApp, seedSession } from "./renderApp";
+
+// Automated checks with axe-core for common accessibility problems on every Staff view (REQ-NF-USAB).
+// TBD-12 is OPEN: these tests claim NO WCAG level. Colour contrast is not checked here (jsdom has no
+// layout); it is on the manual release checklist.
+
+async function open(path: string, role = "COLLECTION_CENTER_ADMIN") {
+  await seedSession(role);
+  await farmerCache.replaceAll("mock-center-1", MOCK_FARMERS);
+  return renderApp(path);
+}
+
+async function expectNoViolations() {
+  const violations = await axeViolations(document.body);
+  expect(violations).toEqual([]);
+}
+
+describe("accessibility checks (axe-core) on each Staff view", () => {
+  it("Login", async () => {
+    renderApp("/login");
+    await screen.findByRole("heading", { level: 1 });
+    await expectNoViolations();
+  });
+
+  it("Intake", async () => {
+    await open("/intake/new");
+    await screen.findByRole("heading", { level: 1 });
+    await expectNoViolations();
+  });
+
+  it("Farmers", async () => {
+    await open("/farmers");
+    await screen.findByRole("heading", { level: 1 });
+    await screen.findAllByText(/^07\d{8}$/);
+    await expectNoViolations();
+  });
+
+  it("Collection Centers", async () => {
+    await open("/collection-centers");
+    await screen.findByRole("heading", { level: 1 });
+    await screen.findAllByText("Demo Collection Center");
+    await expectNoViolations();
+  });
+
+  it("Inquiries", async () => {
+    await open("/inquiries");
+    await screen.findByText("Please call me back.");
+    await expectNoViolations();
+  });
+
+  it("Disbursements: list", async () => {
+    await open("/disbursements");
+    await screen.findAllByRole("button", { name: /View details of Disbursement/ });
+    await expectNoViolations();
+  });
+
+  it("Disbursements: New Disbursement form", async () => {
+    const user = userEvent.setup();
+    await open("/disbursements");
+    await user.click(await screen.findByRole("button", { name: "New Disbursement" }));
+    await screen.findByRole("form", { name: "New Disbursement" });
+    await expectNoViolations();
+  });
+
+  it("Disbursements: details with the Proof of Payment step", async () => {
+    const user = userEvent.setup();
+    await open(`/disbursements?d=${disbursementId(1)}`);
+    const details = await screen.findByRole("region", { name: "Disbursement details" });
+    await user.click(await within(details).findByRole("button", { name: "Upload Proof of Payment" }));
+    await screen.findByRole("region", { name: "Upload Proof of Payment" });
+    await expectNoViolations();
+  });
+
+  it("Disbursements: details with the Reversal form and the audit chain", async () => {
+    const user = userEvent.setup();
+    await open(`/disbursements?d=${disbursementId(4)}`);
+    const details = await screen.findByRole("region", { name: "Disbursement details" });
+    await user.click(await within(details).findByRole("button", { name: "Create Reversal" }));
+    await screen.findByRole("region", { name: "Create Reversal" });
+    await expectNoViolations();
+  });
+
+  it("Disbursements: Staff view", async () => {
+    await open(`/disbursements?d=${disbursementId(4)}`, "COLLECTION_CENTER_STAFF");
+    await screen.findByText("Only a Collection Center Admin can change a Disbursement");
+    await expectNoViolations();
+  });
+
+  it("/403", async () => {
+    renderApp("/403");
+    await screen.findByRole("heading", { name: "Access denied" });
+    await expectNoViolations();
+  });
+
+  it("/404", async () => {
+    renderApp("/no-such-page");
+    await screen.findByRole("heading", { level: 1 });
+    await expectNoViolations();
+  });
+});
