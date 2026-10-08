@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { afterEach, describe, expect, it } from "vitest";
 import { MOCK_FARMERS } from "../../mocks/handlers";
+import { db } from "../../mocks/mockDb";
 import { server } from "../../mocks/server";
 import { renderApp, seedSession } from "../../test/renderApp";
 import { farmerCache } from "../farmers/farmerCache";
@@ -216,7 +217,7 @@ describe("reply to an Inquiry (REQ-FUNC-PORTAL.8, REQ-FUNC-SMS.4)", () => {
     expect(calls).toBe(1);
   });
 
-  it("keeps the typed reply on a network error", async () => {
+  it("keeps the typed reply on a network error (unknown outcome, see writeOutcome)", async () => {
     server.use(http.put(REPLY, () => HttpResponse.error()));
     const user = await open();
     await screen.findByText("Please call me back.");
@@ -224,7 +225,7 @@ describe("reply to an Inquiry (REQ-FUNC-PORTAL.8, REQ-FUNC-SMS.4)", () => {
     await user.type(within(row).getByLabelText("Your reply"), "Keep me");
     await user.click(within(row).getByRole("button", { name: "Send reply" }));
     await user.click(within(row).getByRole("button", { name: "Yes, send" }));
-    expect(await within(row).findByText(/Your reply is kept/)).toBeInTheDocument();
+    expect(await within(row).findByText(/We could not confirm that the reply was sent/)).toBeInTheDocument();
     expect(within(row).getByLabelText("Your reply")).toHaveValue("Keep me");
     expect(within(row).getByText("Open")).toBeInTheDocument();
   });
@@ -251,5 +252,59 @@ describe("reply to an Inquiry (REQ-FUNC-PORTAL.8, REQ-FUNC-SMS.4)", () => {
     expect(screen.getByText(/You are offline/)).toBeInTheDocument();
     for (const button of screen.getAllByRole("button", { name: "Send reply" })) expect(button).toBeDisabled();
     expect(screen.getByText("Please call me back.")).toBeInTheDocument();
+  });
+});
+
+describe("lost reply response: unknown outcome protocol (REQ-FUNC-PORTAL.8, Stage 5 hardening A2)", () => {
+  const CHECK = "We could not confirm that the reply was sent. Check this Inquiry before sending again.";
+
+  async function sendLost(saveBeforeLoss: boolean) {
+    let puts = 0;
+    let lists = 0;
+    server.use(
+      http.get(INQUIRIES, ({ request }) => {
+        lists += 1;
+        const newestFirst = [...db.inquiries].sort((a, b) =>
+          a.submissionTimestamp < b.submissionTimestamp ? 1 : -1,
+        );
+        void request;
+        return envelope(newestFirst);
+      }),
+      http.put(REPLY, async ({ params }) => {
+        puts += 1;
+        if (saveBeforeLoss) {
+          const inquiry = db.inquiries.find((i) => i.inquiryId === params.id);
+          if (inquiry) {
+            inquiry.replyText = "Typed reply";
+            inquiry.replyTimestamp = new Date().toISOString();
+          }
+        }
+        return HttpResponse.error(); // the server recorded it (or not), the answer never arrives
+      }),
+    );
+    const user = await open();
+    await screen.findByText("Please call me back.");
+    const row = rowOf("Please call me back.");
+    await user.type(within(row).getByLabelText("Your reply"), "Typed reply");
+    await user.click(within(row).getByRole("button", { name: "Send reply" }));
+    await user.click(within(row).getByRole("button", { name: "Yes, send" }));
+    return { row, getPuts: () => puts, getLists: () => lists };
+  }
+
+  it("reloads the list, keeps the typed text and asks the Admin to check first", async () => {
+    const { getPuts, getLists } = await sendLost(false);
+    expect(await screen.findByText(CHECK)).toBeInTheDocument();
+    await waitFor(() => expect(getLists()).toBe(2)); // initial load plus the reload
+    const row = rowOf("Please call me back.");
+    expect(within(row).getByLabelText("Your reply")).toHaveValue("Typed reply");
+    expect(getPuts()).toBe(1); // no automatic retry
+  });
+
+  it("when the reply WAS recorded, the reload shows it and the composer disappears", async () => {
+    await sendLost(true);
+    await waitFor(() => expect(within(rowOf("Please call me back.")).getByText("Replied")).toBeInTheDocument());
+    const row = rowOf("Please call me back.");
+    expect(within(row).queryByLabelText("Your reply")).not.toBeInTheDocument();
+    expect(within(row).getByText("Typed reply", { selector: "p" })).toBeInTheDocument();
   });
 });
