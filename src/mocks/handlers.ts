@@ -3,7 +3,7 @@
 // Mocks never compute pricing: every nf, snf and payoutAmount is a fixed fake.
 import { http, HttpResponse } from "msw";
 import { db, MOCK_CENTER, registrationComplete, seedFarmers } from "./mockDb";
-import type { MockFarmer, MockStaff } from "./mockDb";
+import type { MockDisbursement, MockFarmer, MockStaff } from "./mockDb";
 
 // Demo credentials exist only in this file. Never real accounts.
 const DEMO_ADMIN = { username: "demo-admin", password: "demo-password" };
@@ -87,6 +87,32 @@ function paged<T>(items: T[], searchParams: URLSearchParams) {
     meta: { total: items.length, page, limit, totalPages: Math.ceil(items.length / limit) },
   };
 }
+
+// Documented magic values (Stage 5). The mock never knows or compares a balance.
+export const MOCK_BALANCE = "12345.50"; // GET /farmers/:id/ledger always returns this constant
+export const OVER_BALANCE_AMOUNT = "999999"; // POST /disbursements with this amount -> 409
+export const LOST_RESPONSE_AMOUNT = "888888"; // saved, then the connection drops (retry with the same key)
+const MOCK_UPLOAD_MAX_BYTES = 10 * 1024 * 1024; // mirrors PROOF_MAX_BYTES (assumption)
+
+type UploadProblem = "missing" | "too-large" | "wrong-type" | null;
+
+// Validates a multipart file part: present, not empty, within the size limit, and PDF/JPEG/PNG by
+// its first bytes (never by name or declared type).
+async function checkUpload(part: FormDataEntryValue | null | undefined): Promise<UploadProblem> {
+  if (part === null || part === undefined || typeof part === "string") return "missing";
+  if (part.size === 0) return "missing";
+  if (part.size > MOCK_UPLOAD_MAX_BYTES) return "too-large";
+  const bytes = new Uint8Array(await part.slice(0, 8).arrayBuffer());
+  const starts = (signature: number[]) => signature.every((value, i) => bytes[i] === value);
+  const known =
+    starts([0x25, 0x50, 0x44, 0x46, 0x2d]) ||
+    starts([0xff, 0xd8, 0xff]) ||
+    starts([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  return known ? null : "wrong-type";
+}
+
+const fileSignature = (part: FormDataEntryValue | null | undefined) =>
+  part && typeof part !== "string" ? `${part.size}:${part.type}` : null;
 
 export const handlers = [
   http.post("*/api/v1/auth/staff/login", async ({ request }) => {
@@ -391,5 +417,206 @@ export const handlers = [
       null,
       201,
     );
+  }),
+
+  // ---- Disbursements (Stage 5). The backend has NO Disbursement or Ledger code yet. ----
+  // Pricing and Ledger logic live ONLY in the backend. These mocks never compute a balance, never
+  // compare an amount to a balance and never change a balance. The only "business" switches:
+  //   amount 999999 -> 409 over-balance (Invariant 4), no record is created;
+  //   amount 888888 -> LOST RESPONSE: the record is created and stored under the Idempotency-Key,
+  //                    but the connection drops. A retry with the SAME key returns it (200).
+
+  // ASSUMED, delete when the backend implements it: balance read. A fixed constant.
+  http.get("*/api/v1/farmers/:id/ledger", ({ request, params }) => {
+    if (!callerOf(request)) return unauthorized();
+    const farmer = db.farmers.find((f) => f.farmerId === params.id);
+    return farmer ? ok({ farmerId: farmer.farmerId, balance: MOCK_BALANCE }) : notFound();
+  }),
+
+  // ASSUMED, delete when the backend implements it: list, newest first, scoped by the JWT.
+  http.get("*/api/v1/disbursements", ({ request }) => {
+    if (!callerOf(request)) return unauthorized();
+    const params = new URL(request.url).searchParams;
+    const status = params.get("status");
+    const farmerId = params.get("farmerId");
+    const matching = db.disbursements
+      .filter((d) => (!status || d.status === status) && (!farmerId || d.farmerId === farmerId))
+      .sort((a, b) =>
+        a.createdAt === b.createdAt
+          ? b.disbursementId.localeCompare(a.disbursementId)
+          : a.createdAt < b.createdAt
+            ? 1
+            : -1,
+      );
+    const { data, meta } = paged(matching, params);
+    return ok(data, meta);
+  }),
+
+  // ASSUMED, delete when the backend implements it: one record.
+  http.get("*/api/v1/disbursements/:id", ({ request, params }) => {
+    if (!callerOf(request)) return unauthorized();
+    const record = db.disbursements.find((d) => d.disbursementId === params.id);
+    return record ? ok(record) : notFound();
+  }),
+
+  // In the SRS (POST /api/v1/disbursements), not built in the backend. Admin only (DISB.1).
+  // The Idempotency-Key header is PROPOSED (ADR-0007 extension). Missing key -> 400.
+  http.post("*/api/v1/disbursements", async ({ request }) => {
+    const caller = callerOf(request);
+    if (!caller) return unauthorized();
+    if (caller !== "ADMIN") return forbidden();
+    const key = request.headers.get("Idempotency-Key");
+    if (!key) return fail(400, "Idempotency-Key header is required");
+    const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+    if (!body) return invalid();
+
+    const fingerprint = JSON.stringify([
+      body.farmerId,
+      body.method,
+      body.amount,
+      body.date,
+      body.frequencyContext,
+    ]);
+    const earlier = db.idempotency.get(key);
+    if (earlier) {
+      if (earlier.fingerprint !== fingerprint) {
+        return fail(409, "Idempotency-Key was already used with a different request");
+      }
+      return ok(db.disbursements.find((d) => d.disbursementId === earlier.disbursementId), null, 200);
+    }
+
+    const farmer = db.farmers.find((f) => f.farmerId === body.farmerId);
+    if (!farmer) return fail(404, "Farmer not found");
+    if (body.method !== "BANK" && body.method !== "CASH") return invalid();
+    if (body.method === "BANK" && farmer.accountNumber === null) {
+      return fail(400, "Farmer is not eligible for Bank Disbursement");
+    }
+    if (
+      typeof body.amount !== "number" ||
+      !(body.amount > 0) ||
+      !isText(body.date) ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(body.date) ||
+      (body.frequencyContext !== "WEEKLY" && body.frequencyContext !== "MONTHLY")
+    ) {
+      return invalid();
+    }
+    // Magic amount: over-balance. The mock does not know any balance.
+    if (String(body.amount) === OVER_BALANCE_AMOUNT) {
+      return fail(409, "Disbursement amount exceeds available Ledger balance");
+    }
+
+    const now = new Date().toISOString();
+    db.createdCount += 1;
+    const record: MockDisbursement = {
+      disbursementId: `${String(db.createdCount + 100).padStart(8, "c")}-0000-4000-a000-000000000000`,
+      farmerId: farmer.farmerId,
+      method: body.method,
+      amount: body.amount,
+      status: "INITIATED",
+      initiatingStaffId: "staff-1",
+      date: body.date,
+      frequencyContext: body.frequencyContext,
+      disputeReason: null,
+      reversalOfDisbursementId: null,
+      createdAt: now,
+      updatedAt: now,
+    };
+    db.disbursements.push(record);
+    db.idempotency.set(key, { fingerprint, disbursementId: record.disbursementId });
+    if (db.dropNextResponse || String(body.amount) === LOST_RESPONSE_AMOUNT) {
+      db.dropNextResponse = false;
+      return HttpResponse.error();
+    }
+    return ok(record, null, 201);
+  }),
+
+  // In the SRS (PUT .../proof-of-payment), not built in the backend. Admin only. multipart `proofFile`.
+  http.put("*/api/v1/disbursements/:id/proof-of-payment", async ({ request, params }) => {
+    const caller = callerOf(request);
+    if (!caller) return unauthorized();
+    if (caller !== "ADMIN") return forbidden();
+    const record = db.disbursements.find((d) => d.disbursementId === params.id);
+    if (!record) return notFound();
+    const form = await request.formData().catch(() => null);
+    const fileProblem = form ? await checkUpload(form.get("proofFile")) : "missing";
+    if (fileProblem === "too-large") return fail(413, "Payload too large");
+    if (fileProblem) return fail(400, "A valid Proof of Payment file (PDF or image) is required");
+    if (record.status !== "INITIATED") {
+      return fail(409, "Disbursement is not in a state that accepts Proof of Payment");
+    }
+    // The server goes INITIATED, PROOF_UPLOADED, CONFIRMED in one call. The Ledger is not simulated.
+    record.status = "CONFIRMED";
+    record.updatedAt = new Date().toISOString();
+    return ok(record);
+  }),
+
+  // ASSUMED, delete when the backend implements it: flag a CONFIRMED record.
+  http.post("*/api/v1/disbursements/:id/flag", async ({ request, params }) => {
+    const caller = callerOf(request);
+    if (!caller) return unauthorized();
+    if (caller !== "ADMIN") return forbidden();
+    const record = db.disbursements.find((d) => d.disbursementId === params.id);
+    if (!record) return notFound();
+    const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+    const reason = isText(body?.reason) ? body.reason.trim() : "";
+    if (reason === "" || reason.length > 500) return invalid();
+    if (record.status !== "CONFIRMED") return fail(400, "Only a CONFIRMED Disbursement can be flagged");
+    record.status = "DISPUTED";
+    record.disputeReason = reason;
+    record.updatedAt = new Date().toISOString();
+    return ok(record);
+  }),
+
+  // In the SRS (POST .../reversal), not built in the backend. Admin only. multipart.
+  // A second Reversal for the same original is refused (400): the REQUIRED backend constraint
+  // (unique reversal_of_disbursement_id), otherwise two Reversals would double-credit the Ledger.
+  http.post("*/api/v1/disbursements/:id/reversal", async ({ request, params }) => {
+    const caller = callerOf(request);
+    if (!caller) return unauthorized();
+    if (caller !== "ADMIN") return forbidden();
+    const original = db.disbursements.find((d) => d.disbursementId === params.id);
+    if (!original) return notFound();
+    const key = request.headers.get("Idempotency-Key");
+    if (!key) return fail(400, "Idempotency-Key header is required");
+    const form = await request.formData().catch(() => null);
+    const reasonPart = form?.get("reason");
+    const reason = isText(reasonPart) ? reasonPart.trim() : "";
+    const fileProblem = form ? await checkUpload(form.get("justificationFile")) : "missing";
+    const fingerprint = JSON.stringify([params.id, reason, form ? fileSignature(form.get("justificationFile")) : null]);
+
+    const earlier = db.idempotency.get(key);
+    if (earlier) {
+      if (earlier.fingerprint !== fingerprint) {
+        return fail(409, "Idempotency-Key was already used with a different request");
+      }
+      return ok(db.disbursements.find((d) => d.disbursementId === earlier.disbursementId), null, 200);
+    }
+    if (reason === "" || reason.length > 500 || fileProblem) {
+      return fail(400, "A justification file and a reason are required");
+    }
+    if (original.status !== "DISPUTED" && original.status !== "FLAGGED") {
+      return fail(400, "Disbursement must be flagged before a Reversal can be created");
+    }
+    if (db.disbursements.some((d) => d.reversalOfDisbursementId === original.disbursementId)) {
+      return fail(400, "A Reversal already exists for this Disbursement");
+    }
+    const now = new Date().toISOString();
+    db.createdCount += 1;
+    const reversal: MockDisbursement = {
+      ...original,
+      disbursementId: `${String(db.createdCount + 100).padStart(8, "d")}-0000-4000-b000-000000000000`,
+      status: "CONFIRMED",
+      disputeReason: null,
+      reversalOfDisbursementId: original.disbursementId,
+      createdAt: now,
+      updatedAt: now,
+    };
+    db.disbursements.push(reversal);
+    db.idempotency.set(key, { fingerprint, disbursementId: reversal.disbursementId });
+    if (db.dropNextResponse) {
+      db.dropNextResponse = false;
+      return HttpResponse.error();
+    }
+    return ok(reversal, null, 201);
   }),
 ];
