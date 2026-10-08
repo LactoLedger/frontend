@@ -3,6 +3,7 @@
 import { request } from '../../../api/http'
 import type { IntakeRecord } from '../../../api/types'
 import { toIntakeRequestFromStrings } from '../intakeValidation'
+import { SEND_TIMEOUT_MS } from './queueConfig'
 import type { SyncSession } from './syncEngine'
 import type { QueuedIntake } from './queueTypes'
 
@@ -24,6 +25,7 @@ export async function sendIntake(
       'X-Recorded-At': record.recordedAt,
     },
     token: session.token,
+    timeoutMs: SEND_TIMEOUT_MS,
   })
   return { record: typeof data === 'object' && data !== null ? data : null }
 }
