@@ -44,7 +44,7 @@ export function useListParams(defaults: Defaults = NO_SORT) {
 
   // Merges changes into the URL, keeping unrelated params such as ?farmer=.
   const update = useCallback(
-    (changes: Partial<Record<keyof ListParams | "farmer", string | number | null>>) => {
+    (changes: Partial<Record<keyof ListParams | "farmer" | "status" | "d", string | number | null>>) => {
       setSearchParams(
         (previous) => {
           const next = new URLSearchParams(previous);
