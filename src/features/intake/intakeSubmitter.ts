@@ -50,9 +50,11 @@ export async function saveIntake(
   }
   onEnqueued?.() // the Intake is now safe on this device
   if (deps.queue === queue) requestPersistentStorage()
-  void requestBackgroundSync()
 
-  if (!navigator.onLine) return { status: 'queued', reason: 'offline' }
+  if (!navigator.onLine) {
+    void requestBackgroundSync() // offline: register right after the write-ahead
+    return { status: 'queued', reason: 'offline' }
+  }
 
   const result = await flushOne(deps, record.idempotencyKey)
   const state = result.state
@@ -68,6 +70,8 @@ export async function saveIntake(
     await deps.queue.discard(record.idempotencyKey).catch(() => undefined)
     return { status: 'rejected', httpStatus, field: httpStatus === 404 ? 'farmer' : null }
   }
+  // Online: only after the immediate attempt left it pending, so the Service Worker cannot
+  // race the page for the same record.
   void requestBackgroundSync()
   return { status: 'queued', reason: 'retry' }
 }
