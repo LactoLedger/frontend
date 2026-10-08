@@ -7,6 +7,10 @@ export interface RequestOptions {
   body?: unknown; // FormData is sent as-is (browser sets the multipart boundary)
   signal?: AbortSignal;
   auth?: boolean; // default true
+  /** Extra headers. Never override Authorization or the Content-Type rules. */
+  headers?: Record<string, string>;
+  /** Explicit bearer token; overrides the token getter (needed inside the Service Worker). */
+  token?: string;
 }
 
 export interface ApiResult<T> {
@@ -44,9 +48,13 @@ async function readEnvelope<T>(
 
 export async function request<T>(
   path: string,
-  { method = "GET", body, signal, auth = true }: RequestOptions = {},
+  { method = "GET", body, signal, auth = true, headers: extraHeaders, token: explicitToken }: RequestOptions = {},
 ): Promise<ApiResult<T>> {
   const headers: Record<string, string> = { Accept: "application/json" };
+  for (const [name, value] of Object.entries(extraHeaders ?? {})) {
+    const lower = name.toLowerCase();
+    if (lower !== "authorization" && lower !== "content-type") headers[name] = value;
+  }
   let payload: BodyInit | undefined;
   if (body instanceof FormData) {
     payload = body;
@@ -55,7 +63,7 @@ export async function request<T>(
     payload = JSON.stringify(body);
   }
   if (auth) {
-    const token = tokenGetter();
+    const token = explicitToken ?? tokenGetter();
     if (token) headers.Authorization = `Bearer ${token}`;
   }
 
