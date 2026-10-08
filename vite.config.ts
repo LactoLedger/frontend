@@ -1,8 +1,28 @@
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
+import { rm } from "node:fs/promises";
+import { join } from "node:path";
 import { loadEnv } from "vite";
+import type { Plugin } from "vite";
 import { defineConfig } from "vitest/config";
 import { VitePWA } from "vite-plugin-pwa";
+
+// public/mockServiceWorker.js is only for `npm run dev` with VITE_USE_MOCKS=true. Vite copies all of
+// public/ into dist/, so this plugin deletes the MSW worker from every production build.
+function dropMockWorker(): Plugin {
+  let outDir = "dist";
+  return {
+    name: "lactoledger-drop-mock-worker",
+    apply: "build",
+    enforce: "post",
+    configResolved(config) {
+      outDir = join(config.root, config.build.outDir);
+    },
+    async closeBundle() {
+      await rm(join(outDir, "mockServiceWorker.js"), { force: true });
+    },
+  };
+}
 
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => {
@@ -11,6 +31,7 @@ export default defineConfig(({ mode }) => {
     plugins: [
       react(),
       tailwindcss(),
+      dropMockWorker(),
       VitePWA({
         strategies: "injectManifest",
         srcDir: "src",
@@ -20,7 +41,11 @@ export default defineConfig(({ mode }) => {
         // The Service Worker is tested with `vite build` + `vite preview`, not in dev.
         devOptions: { enabled: false },
         // MSW's worker is dev-only; keep it out of the precache.
-        injectManifest: { globIgnores: ["**/mockServiceWorker.js"] },
+        injectManifest: {
+          // Icons and the favicon are precached so an offline install still shows them.
+          globPatterns: ["**/*.{js,css,html,svg,png,ico,webmanifest}"],
+          globIgnores: ["**/mockServiceWorker.js"],
+        },
         manifest: {
           name: "LactoLedger",
           short_name: "LactoLedger",
@@ -30,7 +55,13 @@ export default defineConfig(({ mode }) => {
           display: "standalone",
           theme_color: "#0f6b5c",
           background_color: "#f7f7f5",
-          // TODO(Stage 5): owner supplies 192x192 and 512x512 PNG icons (needed for the install prompt)
+          // PLACEHOLDER icons (solid brand colour, made by scripts/make-placeholder-icons.mjs).
+          // Owner replaces placeholder icons with final artwork (same file names and sizes).
+          icons: [
+            { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
+            { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
+            { src: "/icons/icon-512-maskable.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+          ],
         },
       }),
     ],
