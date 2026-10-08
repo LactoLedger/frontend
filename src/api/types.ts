@@ -136,3 +136,49 @@ export interface IntakeRecord {
   payoutAmount: number | string
   [field: string]: unknown
 }
+
+// ---- Disbursements (Stage 5). SRS-defined bodies; the record shape beyond the first five fields is
+// ASSUMED (names follow SRS B.6 in camelCase). See docs/api-assumptions.md. ----
+
+export type DisbursementMethod = 'BANK' | 'CASH'
+export type FrequencyContext = 'WEEKLY' | 'MONTHLY'
+
+// Server statuses. The enum has both DISPUTED and FLAGGED (SRS B.6); other strings are tolerated.
+export type DisbursementStatusValue =
+  | 'INITIATED'
+  | 'PROOF_UPLOADED'
+  | 'CONFIRMED'
+  | 'DISPUTED'
+  | 'FLAGGED'
+
+// POST /api/v1/disbursements. `amount` is a JSON number built from a validated decimal string in ONE
+// place (toDisbursementRequest). The client never computes with it.
+export interface DisbursementRequest {
+  farmerId: string
+  method: DisbursementMethod
+  amount: number
+  date: string // ISO 8601 date, YYYY-MM-DD
+  frequencyContext: FrequencyContext
+}
+
+// `amount` may arrive as a number or a string: render with String(value), never compute with it.
+export interface Disbursement {
+  disbursementId: string
+  farmerId: string
+  method: string
+  amount: number | string
+  status: string
+  initiatingStaffId?: string
+  date?: string
+  frequencyContext?: string
+  disputeReason?: string | null
+  reversalOfDisbursementId?: string | null
+  createdAt?: string
+  updatedAt?: string
+}
+
+// ASSUMED: GET /api/v1/farmers/:farmerId/ledger. Display only.
+export interface FarmerBalance {
+  farmerId: string
+  balance: number | string
+}
