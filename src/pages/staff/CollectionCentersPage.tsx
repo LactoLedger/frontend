@@ -1,9 +1,62 @@
-// Route: /collection-centers (SRS §4.1)
+import { useState } from "react";
+import { useAuth } from "../../auth/useAuth";
+import { useRole } from "../../auth/useRole";
+import OfflineNotice from "../../components/form/OfflineNotice";
+import CreateCenterForm from "../../features/centers/CreateCenterForm";
+import CreateStaffForm from "../../features/centers/CreateStaffForm";
+import StaffList from "../../features/centers/StaffList";
+import { useListParams } from "../../hooks/useListParams";
+
+// Route: /collection-centers (SRS §4.1, E.3). Only an Admin sees the create forms (UX only,
+// TBD-07): the backend still enforces ADR-0006 D5.
 export default function CollectionCentersPage() {
+  const { center, refreshCenter, centerNotice } = useAuth();
+  const { isAdmin } = useRole();
+  const { params, update } = useListParams();
+  const [version, setVersion] = useState(0);
+
   return (
-    <main>
-      <h1>Collection Centers</h1>
-      <p>Placeholder: will be built in Stage 4</p>
+    <main className="space-y-6">
+      <h1 className="text-2xl font-bold text-primary">Collection Centers</h1>
+      <OfflineNotice />
+
+      <section aria-labelledby="own-center-heading" className="space-y-1">
+        <h2 id="own-center-heading" className="text-xl font-bold text-primary">
+          Your Collection Center
+        </h2>
+        {center ? (
+          <dl className="grid grid-cols-[auto_1fr] gap-x-4">
+            <dt className="font-medium">Name</dt>
+            <dd>{center.name}</dd>
+            <dt className="font-medium">Region</dt>
+            <dd>{center.region}</dd>
+          </dl>
+        ) : (
+          <div className="flex flex-wrap items-center gap-3">
+            <p>Collection Center not loaded yet{centerNotice ? `: ${centerNotice}` : ""}</p>
+            <button type="button" className="btn btn-secondary" onClick={() => void refreshCenter()}>
+              Try again
+            </button>
+          </div>
+        )}
+      </section>
+
+      {center && (
+        <StaffList centerId={center.collectionCenterId} params={params} version={version} onParams={update} />
+      )}
+
+      {isAdmin ? (
+        center && (
+          <div className="space-y-6">
+            <CreateStaffForm centerId={center.collectionCenterId} onCreated={() => setVersion((v) => v + 1)} />
+            <CreateCenterForm />
+          </div>
+        )
+      ) : (
+        <p className="rounded-md bg-primary-tint p-3">
+          Only a Collection Center Admin can add accounts or register Collection Centers.
+        </p>
+      )}
     </main>
-  )
+  );
 }
