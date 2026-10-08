@@ -1,9 +1,9 @@
 import { useId, useMemo, useState } from 'react'
 import type { KeyboardEvent, RefObject } from 'react'
-import type { FarmerLookupStatus } from '../farmers/useFarmerLookup'
-import type { CachedFarmer } from '../farmers/farmerCache'
-import { searchFarmers } from '../farmers/searchFarmers'
-import type { SelectedFarmer } from './intakeValidation'
+import type { CachedFarmer } from './farmerCache'
+import { searchFarmers } from './searchFarmers'
+import type { SelectedFarmer } from './selectedFarmer'
+import type { FarmerLookupStatus } from './useFarmerLookup'
 
 interface FarmerComboboxProps {
   farmers: CachedFarmer[]
@@ -16,6 +16,8 @@ interface FarmerComboboxProps {
   error: string | null
   onBlur: () => void
   inputRef: RefObject<HTMLInputElement | null>
+  /** Overrides the default label text. */
+  label?: string
 }
 
 function statusText(status: FarmerLookupStatus, lastRefreshedAt: number | null): string {
@@ -40,6 +42,7 @@ export default function FarmerCombobox({
   error,
   onBlur,
   inputRef,
+  label = 'Farmer (type the last digits of the mobile number)',
 }: FarmerComboboxProps) {
   const baseId = useId()
   const listId = `${baseId}-list`
@@ -84,7 +87,7 @@ export default function FarmerCombobox({
   return (
     <div>
       <label htmlFor={inputId} className="block font-medium">
-        Farmer (type the last digits of the mobile number)
+        {label}
       </label>
       <div className="flex gap-2">
         <input
