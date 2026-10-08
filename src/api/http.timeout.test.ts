@@ -97,3 +97,27 @@ describe("request() timeout (Stage 3 hardening)", () => {
     expect(remove).toHaveBeenCalledWith("abort", expect.any(Function));
   });
 });
+
+describe("UPLOAD_TIMEOUT_MS (Stage 5, REQ-FUNC-DISB.3)", () => {
+  it("is longer than the default and does not cut a long upload at 30 s", async () => {
+    const { UPLOAD_TIMEOUT_MS } = await import("../config/timeouts");
+    expect(UPLOAD_TIMEOUT_MS).toBe(120000);
+    expect(UPLOAD_TIMEOUT_MS).toBeGreaterThan(DEFAULT_REQUEST_TIMEOUT_MS);
+    vi.useFakeTimers();
+    vi.stubGlobal("fetch", hangingFetch());
+    let settled = false;
+    const pending = request("/api/v1/thing", { method: "PUT", timeoutMs: UPLOAD_TIMEOUT_MS }).catch(
+      (error: unknown) => {
+        settled = true;
+        return error;
+      },
+    );
+    await vi.advanceTimersByTimeAsync(DEFAULT_REQUEST_TIMEOUT_MS + 1);
+    expect(settled).toBe(false);
+    await vi.advanceTimersByTimeAsync(UPLOAD_TIMEOUT_MS - DEFAULT_REQUEST_TIMEOUT_MS);
+    const error = await pending;
+    expect(error).toMatchObject({ kind: "network" });
+    const { classifyWriteError } = await import("../features/shared/writeOutcome");
+    expect(classifyWriteError(error)).toBe("unknown");
+  });
+});
