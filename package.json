@@ -10,7 +10,11 @@
     "test": "vitest",
     "test:run": "vitest run",
     "preview": "vite preview",
-    "stub:api": "node scripts/stub-api.mjs"
+    "stub:api": "node scripts/stub-api.mjs",
+    "dev:mock": "node scripts/dev-mock.mjs",
+    "check:dist": "node scripts/check-dist.mjs",
+    "icons": "node scripts/make-placeholder-icons.mjs",
+    "verify": "npm run lint && npm run test:run && npm run build && npm run check:dist"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.3",
@@ -29,6 +33,7 @@
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.2.7",
     "@vitejs/plugin-react": "^6.1.1",
+    "axe-core": "^4.14.0",
     "eslint": "^10.10.0",
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.5.6",
