@@ -11,3 +11,6 @@ export const SYNCED_RETENTION_MS = 24 * 60 * 60 * 1000
 
 export const SYNC_TAG = 'sync-intakes'
 export const QUEUE_CHANGED_MESSAGE = 'intake-queue-changed'
+
+/** Per-send timeout. Must stay below SYNCING_LEASE_MS so a hung send never outlives its lease. */
+export const SEND_TIMEOUT_MS = 30000;
