@@ -5,10 +5,9 @@ import { useAuth } from '../../auth/useAuth'
 import { useFarmerLookup } from '../farmers/useFarmerLookup'
 import DecimalField from './DecimalField'
 import FarmerCombobox from './FarmerCombobox'
-import { saveDraft, takeDraft } from './intakeDraft'
-import { submitIntake } from './intakeSubmitter'
+import { armDrafts, clearDraft, peekDraft, saveDraft } from './intakeDraft'
+import { saveIntake } from './intakeSubmitter'
 import {
-  toIntakeRequest,
   validateFarmer,
   validateFat,
   validateIntakeForm,
@@ -21,16 +20,22 @@ const EMPTY_VALUES: IntakeFormValues = { farmer: null, volume: '', lr: '', fat: 
 const FIELD_ORDER: IntakeField[] = ['farmer', 'volume', 'lr', 'fat']
 
 const MESSAGES = {
-  offline: 'You are offline. Saving offline arrives in the next update. Your entries are kept.',
   farmerNotFound:
     'This Farmer was not found or has no consent recorded. Refresh the Farmer list and try again.',
   forbidden: 'You cannot record Intakes for this Collection Center.',
   rejected: 'Not saved. Check your entries and try again. Your entries are kept.',
-  retryable: 'Not saved. Your entries are kept. Check your connection and try again.',
-  unauthorized: 'Not saved. Your entries are kept.',
+  notSaved: 'Could not save on this device. Try again.',
+  queuedOffline: 'Saved on this device. It will be sent when you are back online.',
+  queuedRetry: 'Saved on this device. It will be sent automatically.',
 }
 
-type SubmitResult = { kind: 'created'; record: IntakeRecord } | { kind: 'created-unreadable' }
+type SubmitResult =
+  | { kind: 'created'; record: IntakeRecord }
+  | { kind: 'created-unreadable' }
+  | { kind: 'queued'; message: string }
+
+const isDirty = (values: IntakeFormValues) =>
+  values.farmer !== null || values.volume !== '' || values.lr !== '' || values.fat !== ''
 
 function validateOne(field: IntakeField, values: IntakeFormValues): string | null {
   switch (field) {
@@ -50,7 +55,7 @@ export default function IntakeForm() {
   const { center, refreshCenter } = useAuth()
   const lookup = useFarmerLookup(center?.collectionCenterId ?? null)
 
-  const [values, setValues] = useState<IntakeFormValues>(() => takeDraft() ?? EMPTY_VALUES)
+  const [values, setValues] = useState<IntakeFormValues>(() => peekDraft() ?? EMPTY_VALUES)
   const [errors, setErrors] = useState<IntakeFieldErrors>({})
   const [formError, setFormError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
@@ -58,6 +63,8 @@ export default function IntakeForm() {
 
   // Fields that have shown an error stay "live": revalidated on every change until the form resets.
   const liveFields = useRef(new Set<IntakeField>())
+  const valuesRef = useRef(values)
+  const savedRef = useRef(false) // an Intake from this form is safely stored: no draft
   const inFlight = useRef(false)
   const pendingFarmerFocus = useRef(false)
   const farmerRef = useRef<HTMLInputElement | null>(null)
@@ -71,6 +78,22 @@ export default function IntakeForm() {
     lr: lrRef,
     fat: fatRef,
   }
+
+  // Draft (memory only): picked up at init, cleared once mounted, saved again if the form is
+  // torn down with unsaved typed values (session expiry, navigation).
+  useEffect(() => {
+    valuesRef.current = values
+  })
+  useEffect(() => {
+    armDrafts()
+    clearDraft()
+  }, [])
+  useEffect(
+    () => () => {
+      if (!savedRef.current && isDirty(valuesRef.current)) saveDraft(valuesRef.current)
+    },
+    [],
+  )
 
   useEffect(() => {
     if (result) confirmationRef.current?.focus()
@@ -118,36 +141,32 @@ export default function IntakeForm() {
       refs[firstInvalid].current?.focus()
       return
     }
-    if (!navigator.onLine) {
-      setFormError(MESSAGES.offline) // Stage 3 replaces this with offline saving
-      return
-    }
-
     inFlight.current = true
     setSubmitting(true)
     try {
-      const outcome = await submitIntake(toIntakeRequest(values, center.collectionCenterId))
-      if (outcome.status !== 'failed') takeDraft() // saved: drop any stale draft
+      const outcome = await saveIntake(values, center, undefined, () => {
+        savedRef.current = true // write-ahead done: the Intake is on this device
+        clearDraft()
+      })
       if (outcome.status === 'created') {
         setResult({ kind: 'created', record: outcome.record })
       } else if (outcome.status === 'created-unreadable') {
         setResult({ kind: 'created-unreadable' })
-      } else {
-        const { failure } = outcome
-        if (failure.kind === 'rejected') {
-          if (failure.field === 'farmer') {
-            setError('farmer', MESSAGES.farmerNotFound)
-            farmerRef.current?.focus()
-          } else {
-            setFormError(failure.status === 403 ? MESSAGES.forbidden : MESSAGES.rejected)
-          }
-        } else if (failure.kind === 'unauthorized') {
-          saveDraft(values)
-          setFormError(MESSAGES.unauthorized)
+      } else if (outcome.status === 'queued') {
+        setResult({
+          kind: 'queued',
+          message: outcome.reason === 'offline' ? MESSAGES.queuedOffline : MESSAGES.queuedRetry,
+        })
+      } else if (outcome.status === 'rejected') {
+        savedRef.current = false
+        if (outcome.field === 'farmer') {
+          setError('farmer', MESSAGES.farmerNotFound)
+          farmerRef.current?.focus()
         } else {
-          saveDraft(values)
-          setFormError(MESSAGES.retryable)
+          setFormError(outcome.httpStatus === 403 ? MESSAGES.forbidden : MESSAGES.rejected)
         }
+      } else {
+        setFormError(MESSAGES.notSaved)
       }
     } finally {
       inFlight.current = false
@@ -157,6 +176,8 @@ export default function IntakeForm() {
 
   function recordAnother() {
     liveFields.current.clear()
+    savedRef.current = false
+    clearDraft()
     setValues(EMPTY_VALUES)
     setErrors({})
     setFormError(null)
@@ -168,9 +189,11 @@ export default function IntakeForm() {
     return (
       <section role="status" className="space-y-3 rounded-md border border-border bg-success-tint p-4">
         <h2 ref={confirmationRef} tabIndex={-1} className="text-xl font-bold text-success">
-          Intake saved
+          {result.kind === 'queued' ? 'Saved on this device' : 'Intake saved'}
         </h2>
-        {result.kind === 'created' ? (
+        {result.kind === 'queued' ? (
+          <p>{result.message}</p>
+        ) : result.kind === 'created' ? (
           <>
             <p className="text-sm text-secondary">Calculated by the server</p>
             <dl className="grid grid-cols-2 gap-1">
