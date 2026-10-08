@@ -6,15 +6,18 @@ import FormMessage from "../../components/form/FormMessage";
 import TextAreaField from "../../components/form/TextAreaField";
 import { useOnlineStatus } from "../../hooks/useOnlineStatus";
 import { useSubmitGuard } from "../../hooks/useSubmitGuard";
+import { classifyWriteError } from "../shared/writeOutcome";
 import { validateReply } from "./inquiryValidation";
 
 interface Props {
   inquiryId: string;
   onReplied: (updated: Inquiry) => void;
+  /** The reply may or may not have been saved: the parent reloads the Inquiry list. */
+  onUnknownOutcome: () => void;
 }
 
 // Admin only, Open Inquiries only (REQ-FUNC-PORTAL.8). Two-step send; the typed reply is kept on any failure.
-export default function ReplyComposer({ inquiryId, onReplied }: Props) {
+export default function ReplyComposer({ inquiryId, onReplied, onUnknownOutcome }: Props) {
   const online = useOnlineStatus();
   const { submitting, run } = useSubmitGuard();
   const [text, setText] = useState("");
@@ -37,13 +40,18 @@ export default function ReplyComposer({ inquiryId, onReplied }: Props) {
       } catch (caught) {
         setConfirming(false); // the typed reply stays in the box
         const status = isApiError(caught) ? caught.status : undefined;
-        if (status === 400) setError("Write a reply first.");
+        // The reply endpoint is NOT idempotent: after an unknown outcome the Admin must check the
+        // Inquiry (reloaded below) before sending again, or the Farmer could get two SMS messages.
+        if (classifyWriteError(caught) === "unknown") {
+          setFormError(
+            "We could not confirm that the reply was sent. Check this Inquiry before sending again.",
+          );
+          onUnknownOutcome();
+        } else if (status === 400) setError("Write a reply first.");
         else if (status === 403) {
           setFormError("Only a Collection Center Admin of this Inquiry's Collection Center can reply.");
         } else if (status === 404) setFormError("This Inquiry was not found.");
-        else if (isApiError(caught) && caught.kind === "network") {
-          setFormError("Cannot reach the server. Your reply is kept. Try again when you are connected.");
-        } else setFormError("The reply could not be saved. Your reply is kept. Try again later.");
+        else setFormError("The reply could not be saved. Your reply is kept. Try again later.");
       }
     });
   }
