@@ -6,6 +6,7 @@ import { afterAll, afterEach, beforeAll, vi } from 'vitest'
 import { tokenStore } from '../auth/tokenStore'
 import { armDrafts, clearDraft } from '../features/intake/intakeDraft'
 import { resetRunnerForTests } from '../features/intake/queue/queueRunner'
+import { resetMockDb } from '../mocks/mockDb'
 import { server } from '../mocks/server'
 
 // The PWA register hook is a virtual module; tests never register a Service Worker.
@@ -26,6 +27,7 @@ afterEach(async () => {
   cleanup()
   await tokenStore.clearAuth()
   server.resetHandlers()
+  resetMockDb()
   clearDraft()
   armDrafts()
   resetRunnerForTests()
