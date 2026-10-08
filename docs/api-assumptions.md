@@ -23,6 +23,14 @@ One row per endpoint the frontend calls. Later stages append rows. "Implemented"
 | `POST /api/v1/collection-centers/:id/staff` | SRS §4.3.4 | yes (Admin only, own center only) | Stage 4 (Create Staff/Admin account) |
 | `PUT /api/v1/inquiries/:id/reply` | SRS §4.3.4 (body `{ replyText }`; 404 for an unknown id is assumed) | **no** (mocked) | Stage 4 (Inquiry reply, Admin only) |
 | `GET /api/v1/inquiries?page&limit` | **ASSUMED, not in the SRS**; the query service `InquiryQueryService.list` exists, the controller is not built | **no** (mocked) | Stage 4 (Inquiry inbox) |
+| `POST /api/v1/disbursements` | SRS §4.3.4 (body `{ farmerId, method, amount, date, frequencyContext }`) | **no** (mocked) | Stage 5 (New Disbursement, Admin only) |
+| `POST /api/v1/disbursements`, `POST /api/v1/disbursements/:id/reversal`, request header `Idempotency-Key: <UUID v4>` | **PROPOSED extension of ADR-0007, not in the SRS** | **no** | Stage 5 |
+| `PUT /api/v1/disbursements/:id/proof-of-payment` (multipart, field `proofFile`) | SRS §4.3.4 | **no** (mocked) | Stage 5 (Proof of Payment, Admin only) |
+| `POST /api/v1/disbursements/:id/reversal` (multipart, fields `justificationFile`, `reason`) | SRS §4.3.4 | **no** (mocked) | Stage 5 (Reversal, Admin only) |
+| `GET /api/v1/disbursements?page&limit&status&farmerId` | **ASSUMED, not in the SRS** | **no** (mocked) | Stage 5 (list) |
+| `GET /api/v1/disbursements/:id` | **ASSUMED, not in the SRS** | **no** (mocked) | Stage 5 (detail, reload after an unknown outcome) |
+| `POST /api/v1/disbursements/:id/flag` (body `{ reason }`) | **ASSUMED, not in the SRS** | **no** (mocked) | Stage 5 (Flag, Admin only) |
+| `GET /api/v1/farmers/:farmerId/ledger` (`{ farmerId, balance }`) | **ASSUMED, not in the SRS** | **no** (mocked) | Stage 5 (balance display only) |
 
 ## Decisions for Stage 3 (decided by the project owner; server side PROPOSED)
 
@@ -68,7 +76,33 @@ One row per endpoint the frontend calls. Later stages append rows. "Implemented"
 - **Online only.** Registering Farmers, consent, bank details, phone type, contact details, Collection Center and Staff/Admin account creation, and Inquiry replies are online only. Offline, the notice shows and write controls are disabled while loaded data stays visible. Only Intakes work offline (REQ-NF-RELY-5.1).
 - **Request timeout.** Every request is aborted after 30 s (`DEFAULT_REQUEST_TIMEOUT_MS`) and reported as a network error. A queued Intake send uses `SEND_TIMEOUT_MS` (30 s, below the 2 minute lease). A timeout after the server committed is safe because every retry reuses the Idempotency-Key.
 
+## Stage 5 assumptions (Disbursements)
+
+All calls live in `src/api/disbursementsApi.ts`: the three SRS-defined calls and the four ASSUMED calls are separated by comments. The backend has no Disbursement or Ledger code yet.
+
+- **No ledger arithmetic in the client (REQ-FUNC-LEDGER.3/.4, Invariants 4 and 10).** Amounts and balances are shown exactly as received (`number | string`, rendered with `String(value)`): no rounding, no reformatting, no currency symbol (the SRS names no currency for Disbursements). The over-balance case is the server's 409 ("Disbursement amount exceeds available Ledger balance"), shown as received. The one place the typed amount string becomes a JSON number is `toDisbursementRequest` (at most 13 + 2 digits, property-tested for no precision loss). `src/features/disbursements/ledgerDiscipline.REQ-FUNC-LEDGER.3.test.ts` fails if any numeric operation on an amount or balance appears in `src/features/disbursements` or `src/api`.
+- **LactoLedger never moves money (Invariant 10).** The form says so. A Disbursement is a record of a payment already made.
+- **List (ASSUMED).** `GET /api/v1/disbursements?page&limit&status&farmerId`, scoped by the caller's center from the JWT, newest first. The client never sends a center id. Items use the SRS B.6 names in camelCase: `disbursementId, farmerId, method, amount, status, initiatingStaffId, date, frequencyContext, disputeReason, reversalOfDisbursementId, createdAt, updatedAt` (only the first five are relied on; the rest are optional).
+- **Detail (ASSUMED).** `GET /api/v1/disbursements/:id`. Used for a record that is not on the loaded page, for the original of a Reversal that is not on the page, and to reload a record after a 409 or an unknown outcome.
+- **Flag (ASSUMED).** `POST /api/v1/disbursements/:id/flag`, body `{ reason }` (required, at most 500 characters from B.6 `dispute_reason VARCHAR(500)`). It moves a CONFIRMED record to DISPUTED/FLAGGED and returns the updated record. 400 if the record is not CONFIRMED.
+- **Balance (ASSUMED).** `GET /api/v1/farmers/:farmerId/ledger` returns `{ farmerId, balance }`. Display only. On 404, 403 or a network error the form shows "Balance not available" and carries on.
+- **DISPUTED and FLAGGED.** The enum has both. The UI treats them as one "under dispute" state (same actions) and shows the word the server sent.
+- **Roles (TBD-07, OPEN).** Create, upload proof, flag and Reversal are Admin only (DISB.1/.6/.7 and the SRS 403 text). Staff see the list and details read-only. UX only: every action also handles a 403.
+- **Reversal approval (TBD-03).** Self-approved by the same Admin (DISB.8, currently adopted). There is no second approver UI.
+- **Reversal record.** A Reversal Disbursement is assumed to be CONFIRMED on creation (it carries `reversalOfDisbursementId`), and a record with `reversalOfDisbursementId` cannot itself be flagged. The original keeps its status; the UI hides the Reversal action once a Reversal for it is known.
+- **Correcting Disbursement.** A correcting (new) Disbursement is NOT linked to the Reversal by the schema. "Show this Farmer's history" (`?farmer=`) lists the Farmer's records so the correcting one can be found by date.
+- **Cadence (DISB.11).** There is no source for a Collection Center's configured cadence (the Collection Center has only name and region, FARMCC.5). `frequencyContext` is required, so the form has an explicit Weekly/Monthly choice with NO default. Open question.
+- **Date.** `YYYY-MM-DD`, defaulting to the device's LOCAL calendar date (not the UTC date, which is wrong in Sri Lanka between 00:00 and 05:30). There is no future-date or age rule because the SRS has none.
+- **Online only.** No offline queue for Disbursements or Proof of Payment. Offline, the notice shows, actions are disabled and loaded data stays visible.
+- **Upload limits.** The SRS gives no maximum size. The client uses ONE constant, `PROOF_MAX_BYTES` = 10 MB (`src/features/disbursements/proofFile.ts`), an assumption. Allowed types: PDF, JPEG, PNG, checked by declared type or extension AND the first bytes. The backend (Spring `spring.servlet.multipart.max-file-size` and `max-request-size`, default 1 MB) and its reverse proxy (Nginx `client_max_body_size`, default 1 MB) must be raised to match, or a normal phone photo is refused with 413 (the UI shows "File too large"). Uploads use `UPLOAD_TIMEOUT_MS` = 120 s (`src/config/timeouts.ts`).
+- **Unknown outcome protocol.** `classifyWriteError` (`src/features/shared/writeOutcome.ts`) sorts a failed write into `rejected` (4xx except 401), `unauthorized` (401) or `unknown` (network error, timeout, 5xx, unreadable reply). After `unknown` on a NON-idempotent write (Inquiry reply, Flag, Proof of Payment) the UI reloads the server state and tells the Admin to check before trying again; Proof of Payment never offers a blind retry.
+- **Idempotency (PROPOSED extension of ADR-0007, backend NOT implemented).** `Idempotency-Key` (UUID v4, `generateIdempotencyKey`) on `POST /api/v1/disbursements` and `POST /api/v1/disbursements/:id/reversal`. One key per intent: generated on the first submit attempt, REUSED only for a retry after an unknown outcome with identical values, regenerated after any definitive result (success or 4xx) or when any field changes. Server behaviour the client relies on: the same key and body returns the original record (200); the same key with a different body returns 409; a missing key returns 400. The backend must ALSO make a second Reversal for the same original impossible (a unique `reversal_of_disbursement_id`), otherwise two Reversals would double-credit the Ledger.
+- **Proof of Payment files are financial data (PDPA.1/.4).** Never persisted client-side (no IndexedDB, localStorage or cache), never logged, the preview is an object URL revoked on replace and unmount, file names are never logged or put in URLs.
+- **Mocks.** `GET /farmers/:id/ledger` returns a fixed constant. The mock NEVER computes or compares a balance: amount `999999` triggers the 409, amount `888888` saves the record and then drops the connection (retry with the same key returns it), and `db.dropNextResponse` does the same for the next create or Reversal in tests. A second Reversal for the same original returns 400. Multipart in tests: under Vitest's jsdom, `File`, `Blob` and `FormData` are replaced by Node's classes in `src/test/setup.ts` (jsdom's File arrives empty in undici's `fetch`, and undici's multipart parser rejects it); see the comment there.
+
 ## Open contract questions
+
+Everything still open, across all stages, is consolidated for the owner in `docs/open-contract-questions.md`. The short history:
 
 Decided (proposed, pending SRS edit):
 
