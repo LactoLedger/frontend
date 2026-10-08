@@ -5,10 +5,12 @@ import { isApiError } from '../../api/errors'
 import { isStorageError } from '../../auth/authErrors'
 import { validatePassword, validateUsername } from '../../auth/loginValidation'
 import { useAuth } from '../../auth/useAuth'
+import { useIntakeQueue } from '../../features/intake/queue/useIntakeQueue'
 
 // Route: /login (SRS §4.1). No Collection Center selector: the center is derived server-side (SRS E.1).
 export default function LoginPage() {
   const { status, expired, login } = useAuth()
+  const { unsent } = useIntakeQueue()
   const navigate = useNavigate()
   const location = useLocation()
   const [username, setUsername] = useState('')
@@ -61,6 +63,7 @@ export default function LoginPage() {
       {expired && (
         <p role="status" className="rounded-md bg-accent-tint p-3 text-secondary">
           Your session has ended. Please sign in again.
+          {unsent > 0 && ' Saved Intakes will be sent after you sign in.'}
         </p>
       )}
       <form noValidate onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
