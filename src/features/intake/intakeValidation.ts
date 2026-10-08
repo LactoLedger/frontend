@@ -3,10 +3,9 @@
 import type { IntakeRequest } from '../../api/types'
 import { compareDecimal, parseDecimalString } from './decimal'
 
-export interface SelectedFarmer {
-  farmerId: string
-  mobileNumber: string
-}
+import type { SelectedFarmer } from '../farmers/selectedFarmer'
+
+export type { SelectedFarmer }
 
 export interface IntakeFormValues {
   farmer: SelectedFarmer | null
