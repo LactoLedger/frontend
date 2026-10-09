@@ -33,7 +33,7 @@ One page, all five stages. Each row says what the frontend ASSUMES, the file tha
 | TBD | Where it shows up in the frontend | What the frontend does for now |
 |---|---|---|
 | TBD-03 | Reversal approval (`ReversalForm`) | Self-approved by the same Admin (DISB.8, currently adopted). No second approver UI; if decided otherwise, `ReversalForm` gains an approval state |
-| TBD-06 | Session length | Never hardcoded: the client uses `expiresAt` from the login response |
+| TBD-06 | Session length | Never hardcoded: the client uses `expiresAt` from the login response. Offline grace mode (Stage 6) is a client convenience on top of it: see section C |
 | TBD-07 | Staff and Admin permissions | Create, upload proof, flag and Reversal are Admin only in the UI (DISB.1/.6/.7 and the SRS 403 text). Staff see lists and details read-only. Farmer actions are open to both (as the backend is). Every action also handles 403 |
 | TBD-11 | Styling framework | Tailwind CSS assumed (tokens in `src/index.css`) |
 | TBD-12 | Accessibility level | NO WCAG level is claimed anywhere. axe-core runs on every Staff view; colour contrast needs a manual check |
@@ -44,3 +44,15 @@ One page, all five stages. Each row says what the frontend ASSUMES, the file tha
 | TBD-24 | Idempotency key retention | See rows 1 and 12 |
 | TBD-25 | `X-Recorded-At` tolerance | See row 2 |
 | TBD-26 | On-device retention of queued Intakes | See row 4 |
+
+## C. Offline grace mode (Stage 6, REQ-FUNC-AUTH.5, TBD-06 OPEN)
+
+**What the client does.** When the session has expired, the browser is offline and less than `OFFLINE_GRACE_MS` has passed since `expiresAt`, the session goes into "limited" mode: Staff can keep recording Intakes on `/intake/new`, nothing else works, and nothing is sent. When the browser comes back online the app shows "Sign in to send" and does not log out by itself. After signing in again the queued Intakes are sent (once, with their original Idempotency-Key). The decision is the pure function `sessionPhase` in `src/auth/sessionPhase.ts`.
+
+| # | Item | Assumed | Where | Owner decision needed |
+|---|---|---|---|---|
+| G1 | `OFFLINE_GRACE_MS` | 12 hours after `expiresAt` (ASSUMPTION, related to TBD-06). One named constant | `src/config/session.ts` | Confirm or change the window. It limits how long an expired session may keep recording Intakes offline |
+| G2 | Backend token lifetime | Unchanged and still undefined (TBD-06). The grace window is NOT a replacement for it | none (backend) | **Recommendation: the backend token lifetime should cover at least one full collection shift**, so grace mode is the exception (a shift that overruns while offline) and not the normal way to work |
+| G3 | Who recorded a queued Intake | A queued Intake carries no staff identity. The backend sees the identity of whoever signs in to send it | `src/features/intake/queue/queueTypes.ts` | **Attribution question for the owner:** is "recorded by whoever sends it" acceptable, or must the queue remember who was signed in when it was recorded (and the API accept that)? Changing it is out of scope for Stage 6 |
+| G4 | `X-Recorded-At` in grace mode | A queued Intake keeps its entry time: the header is built from the `recordedAt` stored when the Intake was saved, never from the send time. Entering an Intake in grace mode and sending it hours later after a new login therefore still reports the original time (see row 2, TBD-25 tolerance) | `src/features/intake/intakeSubmitter.ts`, `src/features/intake/queue/sendIntake.ts` | The backend tolerance for old `X-Recorded-At` values must be at least the grace window plus the offline time (TBD-25) |
+| G5 | 401 while limited | A 401 that slips through does not end the session. It only enables "Sign in to send", so the Farmer cache is not discarded before the user chose to sign in again | `src/auth/AuthProvider.tsx` | None |
