@@ -29,8 +29,11 @@ export function subscribeRunner(listener: () => void): () => void {
   }
 }
 
-// A call made while a pass is running asks for one more pass afterwards (new records or a
-// "Try again" may have arrived after that pass listed its work).
+// A call made while a pass is running asks for one more pass afterwards (new records, a
+// "Try again", or a just-completed login may have arrived after that pass listed its work).
+// An 'auth-required' pass is repeated too: right after login the first pass can run before the
+// Collection Center is stored, and the trigger that follows must not be lost. A 'network' stop
+// is never repeated here (no tight loop while offline); the online event and Retry sync cover it.
 let rerun = false
 
 async function pass(): Promise<FlushSummary> {
@@ -56,7 +59,7 @@ export function flushNow(): Promise<FlushSummary> {
       do {
         rerun = false
         summary = await pass()
-      } while (rerun && summary.stoppedBecause === 'done')
+      } while (rerun && summary.stoppedBecause !== 'network')
       return summary
     } finally {
       inFlight = null
