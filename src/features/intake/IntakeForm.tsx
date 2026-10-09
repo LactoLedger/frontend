@@ -26,6 +26,7 @@ const MESSAGES = {
   rejected: 'Not saved. Check your entries and try again. Your entries are kept.',
   notSaved: 'Could not save on this device. Try again.',
   queuedOffline: 'Saved on this device. It will be sent when you are back online.',
+  queuedAuth: 'Saved on this device. Sign in again to send it.',
   queuedRetry: 'Saved on this device. It will be sent automatically.',
 }
 
@@ -155,7 +156,12 @@ export default function IntakeForm() {
       } else if (outcome.status === 'queued') {
         setResult({
           kind: 'queued',
-          message: outcome.reason === 'offline' ? MESSAGES.queuedOffline : MESSAGES.queuedRetry,
+          message:
+            outcome.reason === 'offline'
+              ? MESSAGES.queuedOffline
+              : outcome.reason === 'auth'
+                ? MESSAGES.queuedAuth
+                : MESSAGES.queuedRetry,
         })
       } else if (outcome.status === 'rejected') {
         savedRef.current = false
