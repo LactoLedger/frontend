@@ -8,15 +8,16 @@ const run = () => void flushNow().catch(() => undefined)
 // becomes available, on the `online` event and when the tab becomes visible again.
 // Background Sync is only a bonus: iOS Safari has none, so these triggers carry the load.
 export function useQueueAutoFlush() {
-  const { status, center } = useAuth()
+  const { status, center, limited } = useAuth()
+  const active = status === 'authenticated' && !limited // expired session: nothing is sent
   const centerId = center?.collectionCenterId ?? null
 
   useEffect(() => {
-    if (status === 'authenticated') queueMicrotask(run)
-  }, [status, centerId])
+    if (active) queueMicrotask(run)
+  }, [active, centerId])
 
   useEffect(() => {
-    if (status !== 'authenticated') return
+    if (!active) return
     const onVisible = () => {
       if (document.visibilityState === 'visible') run()
     }
@@ -26,5 +27,5 @@ export function useQueueAutoFlush() {
       window.removeEventListener('online', run)
       document.removeEventListener('visibilitychange', onVisible)
     }
-  }, [status])
+  }, [active])
 }
