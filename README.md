@@ -37,7 +37,7 @@ The backend has no CORS config yet. In dev, `VITE_API_BASE_URL` is left empty so
 
 No real Staff/Admin account can log in yet (ADR-0004, TBD-18). Run `npm run dev:mock` (the same as `VITE_USE_MOCKS=true npm run dev`, which only works in bash; or set it in `.env`) to serve these endpoints with MSW: staff login, own Collection Center, `GET /api/v1/farmers` (the documented contract, about 25 fake Farmers, a few without consent) and `POST /api/v1/intakes` (ASSUMED contract, Epic 5 is not built; returns fixed fake nf, snf and payoutAmount of 0, delete when Epic 5 lands).
 
-- Demo login: `demo-admin` / `demo-password` (role Collection Center Admin, 10 minute session) and `demo-staff` / `demo-password` (Collection Center Staff: no admin forms, no reply composer).
+- Demo login: `demo-admin` / `demo-password` (role Collection Center Admin, 10 minute session; set `VITE_MOCK_SESSION_SECONDS=20` in `.env` for a short one, see "Offline grace mode" below) and `demo-staff` / `demo-password` (Collection Center Staff: no admin forms, no reply composer).
 - `demo-farmer` / `demo-password` returns a non-Staff/Admin role, to see the /403 path.
 - Try the Intake view: log in, type the last digits of a mock mobile number (for example `4007`), pick the Farmer, enter volume, LR and Fat %, save.
 - Handlers live in `src/mocks/handlers.ts` and the in-memory data in `src/mocks/mockDb.ts` (reset between tests). They cover every Farmer, Collection Center, Staff/Admin, Inquiry and Disbursement (with the Farmer balance read) endpoint; the Inquiry and the Disbursement list, detail, flag and balance endpoints are ASSUMED and the intakes endpoint is Epic 5. Bank account numbers are masked exactly like the contract and never returned in full.
@@ -82,6 +82,30 @@ Saving an Intake is queue-first: it is written to IndexedDB (`lactoledger-queue`
 - **CORS.** Production CORS must allow the `Idempotency-Key` and `X-Recorded-At` request headers.
 - **Icons are PLACEHOLDERS.** `public/icons/icon-192.png`, `icon-512.png` and `icon-512-maskable.png` are solid squares in the brand colour `#0f6b5c`, made by `node scripts/make-placeholder-icons.mjs` (no dependencies). The owner replaces them with final artwork (same names and sizes).
 
+### Offline grace mode (Stage 6)
+
+When the sign-in expires while the device is offline, Staff can keep recording Intakes for up to `OFFLINE_GRACE_MS` (12 hours after expiry, an assumption in `src/config/session.ts`, TBD-06 is OPEN). A banner says so, only the Intake page is reachable, and nothing is sent. When the connection returns the banner offers "Sign in to send"; after signing in the saved Intakes are sent once. If the device is online when the session expires, the session simply ends as before. Trade-offs: `docs/frontend-security-notes.md` section 8 and `docs/open-contract-questions.md` section C.
+
+Try it by hand in mock mode: set `VITE_MOCK_SESSION_SECONDS=20` in `.env`, run `npm run dev:mock`, log in as `demo-admin`, switch the browser to offline (DevTools, Network, Offline), wait 20 seconds for the banner, save an Intake, go back online and press "Sign in to send".
+
+### Install button (Stage 6)
+
+When the browser offers to install the app, Staff see "Install LactoLedger on this device" (and "Not now", remembered in memory only). The browser prompt is never shown without a tap.
+
+### Real-browser tests with Playwright (Stage 6)
+
+```
+npm run e2e:install     # once: downloads Chromium only
+npm run e2e             # runs both projects below
+npm run verify:all      # npm run verify, then npm run e2e
+```
+
+`npm run e2e` is NOT part of `npm run verify` because it needs the browser download. Playwright starts its own servers: `scripts/e2e-servers.mjs` (builds the app with an empty `VITE_API_BASE_URL`, starts the stub API on 8081 and `vite preview` on 4173) and `scripts/dev-mock.mjs` (MSW mock mode on 5174). The ports must be free (outside CI an already running server is reused). Failures leave traces and screenshots in `test-results/`.
+
+- Project `sw` (`e2e/sw.spec.ts`; build + preview + stub, real Service Worker): offline reload from the precache and 3 Intakes sent exactly once; lost responses; a real Background Sync event dispatched with the DevTools Protocol while the app is closed; offline grace mode; logout with pending Intakes; the input count for one Intake (printed in the output).
+- Project `ui-audit` (`e2e/ui-audit.spec.ts`; mock mode): every Staff view at 360 x 640 and 768 x 1024: 44 x 44 px targets, no horizontal scrolling, axe-core with colour-contrast enabled. No WCAG level is claimed (TBD-12).
+- The stub API accepts `POST /__stub/config` (`{ dropFirstResponse, sessionSeconds }`), `GET /__stub/intakes` and `POST /__stub/reset`, so tests need no restart.
+
 ## Stages
 
 1. Foundation: API client, auth session, guards (UX only), Staff/Admin shell, Login, /403 and /404 (done).
@@ -89,6 +113,7 @@ Saving an Intake is queue-first: it is written to IndexedDB (`lactoledger-queue`
 3. Offline queue and Background Sync (custom Service Worker; done, see below).
 4. Farmers, Collection Centers and Inquiry inbox (done, see below).
 5. Disbursements, hardening and final verification (done, see below).
+6. Offline grace mode, install button and real-browser verification with Playwright (done, see below).
 
 Styling uses Tailwind CSS as an assumption (TBD-11 is open); design tokens are in `src/index.css`. No accessibility conformance level is claimed (TBD-12 is open).
 
@@ -116,16 +141,25 @@ The backend lives in the separate `lactoledger-backend` repo. The SRS and `knowl
 
 API assumptions per endpoint: `docs/api-assumptions.md`. Open contract questions for the owner: `docs/open-contract-questions.md`.
 
-## Release checklist (manual checks that cannot be automated)
+## Release checklist
 
-Run `npm run verify` first. Then, on a production build (`npm run build && npm run preview`, with `npm run stub:api` for the API where noted):
+Run `npm run verify:all` first (lint, unit tests, build, dist check, then the real-browser tests). Items marked automated are covered by `npm run e2e` in Chromium against the stub: tick them from a green run. The unticked items are manual and cannot be automated here.
 
-- [ ] **Install and offline reload** in real Chrome on an Android device: install the app, turn on airplane mode, reload `/intake/new`: the shell opens and an Intake can be saved.
-- [ ] **Background Sync** in DevTools (Application, Service Workers): dispatch the `sync-intakes` sync event with queued Intakes; they are sent.
-- [ ] **Exactly once:** save 3 Intakes offline, go online against the stub (`npm run stub:api`): `GET http://localhost:8081/__stub/stats` shows `duplicatesCreated: 0`. Repeat with `STUB_DROP_FIRST_RESPONSE=1`.
+Automated by `npm run e2e` (Chromium, stub API):
+
+- [x] **Offline reload and saving:** the shell reloads offline from the precache and Intakes can be saved (`sw`).
+- [x] **Background Sync:** the `sync-intakes` event dispatched through the DevTools Protocol sends the queued Intakes with the app closed (`sw`).
+- [x] **Exactly once:** 3 Intakes saved offline then online, also with lost responses: `duplicatesCreated` stays 0 (`sw`).
+- [x] **Logout and the queue:** log out with Intakes pending; the queue is kept and sent after login; the Farmer cache is gone after logout (`sw`).
+- [x] **Expired session with pending Intakes:** offline grace mode keeps recording, then "Sign in to send" sends them once (`sw`).
+- [x] **Touch targets, horizontal scrolling and colour contrast** on every Staff view at phone and tablet size (`ui-audit`).
+
+Manual (on a production build: `npm run build && npm run preview`, with `npm run stub:api` for the API where noted):
+
+- [ ] **Install and offline reload on a real Android device** in Chrome: install the app (the "Install LactoLedger on this device" button), turn on airplane mode, reload `/intake/new`: the shell opens and an Intake can be saved.
+- [ ] **Real Android phone and tablet layout:** targets are comfortable with a thumb and text is readable in sunlight.
 - [ ] **Proof of Payment photo from a phone camera:** "Take a photo" opens the camera, the photo is accepted and previewed, and the upload works against the real backend (check the backend and proxy upload limits first: a normal phone photo is several MB).
 - [ ] **Lighthouse PWA audit** on the preview build (installable, offline, icons). The icons are placeholders until the owner supplies final artwork.
-- [ ] **Logout and the queue:** log out with Intakes pending; the queue is kept; log in again and they are sent. The Farmer cache is gone after logout.
-- [ ] **Expired session with pending Intakes:** let the session expire (or shorten it in the stub); the app asks for a login and the pending Intakes are not lost.
-- [ ] **Layout and contrast** on a real Android phone and tablet (44 x 44 px targets, readable text); axe-core does not check colour contrast in the test environment.
+- [ ] **A real backend:** Epic 5 (Intakes and the idempotency contract, ADR-0007) is not built; everything above ran against the stub.
+- [ ] **iOS Safari** (no Background Sync): the `online` event, app start and "Retry sync" send the queue.
 - [ ] Deploy with the recommended headers from `docs/frontend-security-notes.md` as Report-Only first.
