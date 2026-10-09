@@ -82,3 +82,15 @@ Permissions-Policy: geolocation=(), microphone=(), payment=()
 - **No runtime caching of API responses at all**: stale or authorised data must never come from a cache. Offline reads show only what is already on screen.
 - Update strategy `prompt`: a banner asks before a new version takes over, so half-typed entries are never lost to an automatic reload.
 - The Service Worker reads the Bearer token from IndexedDB for Background Sync of queued Intakes; it never touches Disbursements (Disbursement actions are online only).
+
+## 8. Limited mode (offline grace after the session expired)
+
+Stage 6, REQ-FUNC-AUTH.5. This is a trade-off, not a compliance claim. No legal or standards compliance is claimed here (TBD-12 and the data-protection questions are OPEN).
+
+- **What it is.** For `OFFLINE_GRACE_MS` (12 hours, an ASSUMPTION in `src/config/session.ts`, related to TBD-06) after `expiresAt`, an expired session is kept while the browser is offline. Staff can record Intakes for the Collection Center that was cached at sign-in. The expired token stays in the auth store, but no request carries it: the sync engine refuses an expired session, so nothing is sent, and the Farmer cache is not refreshed.
+- **The risk.** A person with physical access to the unlocked device can queue Intakes for the cached Collection Center without a valid token. They cannot read anything from the server, and they cannot send anything: sending needs a successful sign-in of an account of that same Collection Center (the queue holds an Intake for another center instead of sending it). Fake Intakes could still be queued by someone holding the device, and would be sent by the next person who signs in unless they Discard them in "Saved Intakes".
+- **What they can read on the device.** The cached Farmer list (mobile numbers) stays on the device during limited mode, because the Staff member needs it to pick a Farmer offline. It is cleared when the session ends (grace window over, "Sign in to send", logout).
+- **Attribution.** Queued Intakes carry no staff identity; the backend records whoever signs in to send them. This is flagged for the owner in `docs/open-contract-questions.md` (G3).
+- **Limits.** The window ends at `expiresAt + OFFLINE_GRACE_MS` (a second timer ends the session) and an online expiry ends the session at once. Any 401 never ends a limited session by itself; "Sign in to send" does. The route guard allows only `/intake/new` while limited, which is UX only: the backend decides.
+- **Mitigations to decide.** A backend token lifetime of at least one collection shift (so grace mode is rare), a shorter window, and a device lock or app PIN (not built).
+
