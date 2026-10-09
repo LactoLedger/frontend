@@ -14,7 +14,10 @@
     "dev:mock": "node scripts/dev-mock.mjs",
     "check:dist": "node scripts/check-dist.mjs",
     "icons": "node scripts/make-placeholder-icons.mjs",
-    "verify": "npm run lint && npm run test:run && npm run build && npm run check:dist"
+    "verify": "npm run lint && npm run test:run && npm run build && npm run check:dist",
+    "e2e:install": "playwright install chromium",
+    "e2e": "playwright test",
+    "verify:all": "npm run verify && npm run e2e"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.3",
@@ -26,6 +29,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.64.0",
     "@testing-library/jest-dom": "^7.0.1",
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.6.7",
