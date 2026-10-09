@@ -11,7 +11,7 @@ import type { IntakeFormValues } from './intakeValidation'
 export type SaveIntakeOutcome =
   | { status: 'created'; record: IntakeRecord }
   | { status: 'created-unreadable' }
-  | { status: 'queued'; reason: 'offline' | 'retry' }
+  | { status: 'queued'; reason: 'offline' | 'retry' | 'auth' }
   | { status: 'rejected'; httpStatus: number; field: 'farmer' | null }
   | { status: 'not-saved' }
 
@@ -69,6 +69,9 @@ export async function saveIntake(
     const httpStatus = typeof code === 'number' ? code : 400
     await deps.queue.discard(record.idempotencyKey).catch(() => undefined)
     return { status: 'rejected', httpStatus, field: httpStatus === 404 ? 'farmer' : null }
+  }
+  if (result.stoppedBecause === 'auth-required') {
+    return { status: 'queued', reason: 'auth' } // expired session: it is sent after signing in again
   }
   // Online: only after the immediate attempt left it pending, so the Service Worker cannot
   // race the page for the same record.
