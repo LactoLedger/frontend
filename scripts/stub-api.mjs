@@ -9,12 +9,17 @@
 // STUB_DROP_FIRST_RESPONSE=1 : for the first request of each key the record is stored and then the socket
 // is destroyed without a reply (a lost response after commit).
 // GET /__stub/stats -> { received, created, replayed, conflicts, duplicatesCreated }  (must stay 0)
-// POST /__stub/reset clears all state.
+// POST /__stub/reset clears all records and stats and restores the startup config.
+// POST /__stub/config { dropFirstResponse?, sessionSeconds? } changes those two settings at runtime.
+// GET /__stub/intakes -> [{ key, farmerId, recordedAt, recordedAtHeader, count }] stored records.
 import { createServer } from 'node:http'
 
 const PORT = Number(process.env.STUB_PORT ?? 8081)
-const DROP_FIRST = process.env.STUB_DROP_FIRST_RESPONSE === '1'
-const SESSION_SECONDS = Number(process.env.STUB_SESSION_SECONDS ?? 3600)
+const STARTUP_CONFIG = {
+  dropFirstResponse: process.env.STUB_DROP_FIRST_RESPONSE === '1',
+  sessionSeconds: Number(process.env.STUB_SESSION_SECONDS ?? 3600),
+}
+let config = { ...STARTUP_CONFIG } // changed at runtime through POST /__stub/config
 const TOKEN = 'stub-token'
 const CENTER = { collectionCenterId: 'stub-center-1', name: 'Stub Collection Center', region: 'Central' }
 const DEMO = { username: 'demo-admin', password: 'demo-password' }
@@ -33,6 +38,7 @@ let stats = { received: 0, created: 0, replayed: 0, conflicts: 0, duplicatesCrea
 let createdPerKey = new Map()
 
 const reset = () => {
+  config = { ...STARTUP_CONFIG }
   intakes = new Map()
   createdPerKey = new Map()
   stats = { received: 0, created: 0, replayed: 0, conflicts: 0, duplicatesCreated: 0 }
@@ -102,6 +108,7 @@ async function handleIntake(req, res) {
     return ok(res, existing.record, null, 200)
   }
 
+  const recordedAtHeader = typeof req.headers['x-recorded-at'] === 'string' ? req.headers['x-recorded-at'] : null
   const recordedAt = typeof req.headers['x-recorded-at'] === 'string' ? req.headers['x-recorded-at'] : new Date().toISOString()
   const record = {
     intakeId: `stub-intake-${intakes.size + 1}`,
@@ -112,13 +119,13 @@ async function handleIntake(req, res) {
     snf: 0,
     payoutAmount: 0,
   }
-  intakes.set(key, { bodyJson, record })
+  intakes.set(key, { bodyJson, record, recordedAtHeader })
   stats.created += 1
   const count = (createdPerKey.get(key) ?? 0) + 1
   createdPerKey.set(key, count)
   if (count > 1) stats.duplicatesCreated += 1
 
-  if (DROP_FIRST) {
+  if (config.dropFirstResponse) {
     req.socket.destroy() // committed, but the client never sees the reply
     return undefined
   }
@@ -130,6 +137,26 @@ const server = createServer(async (req, res) => {
   if (req.method === 'OPTIONS') return send(res, 204, {})
 
   if (url.pathname === '/__stub/stats') return send(res, 200, stats)
+  if (url.pathname === '/__stub/intakes' && req.method === 'GET') {
+    // Only what the tests need. No tokens, no bodies beyond the Farmer and the entry time.
+    return send(
+      res,
+      200,
+      [...intakes].map(([key, entry]) => ({
+        key,
+        farmerId: entry.record.farmerId,
+        recordedAt: entry.record.recordedAt,
+        recordedAtHeader: entry.recordedAtHeader,
+        count: createdPerKey.get(key) ?? 0,
+      })),
+    )
+  }
+  if (url.pathname === '/__stub/config' && req.method === 'POST') {
+    const body = await readJson(req)
+    if (typeof body?.dropFirstResponse === 'boolean') config.dropFirstResponse = body.dropFirstResponse
+    if (typeof body?.sessionSeconds === 'number' && body.sessionSeconds > 0) config.sessionSeconds = body.sessionSeconds
+    return send(res, 200, config)
+  }
   if (url.pathname === '/__stub/reset' && req.method === 'POST') {
     reset()
     return send(res, 200, { reset: true })
@@ -141,7 +168,7 @@ const server = createServer(async (req, res) => {
       return ok(res, {
         token: TOKEN,
         tokenType: 'Bearer',
-        expiresAt: new Date(Date.now() + SESSION_SECONDS * 1000).toISOString(),
+        expiresAt: new Date(Date.now() + config.sessionSeconds * 1000).toISOString(),
         role: 'COLLECTION_CENTER_ADMIN',
       })
     }
@@ -174,5 +201,5 @@ const server = createServer(async (req, res) => {
 })
 
 server.listen(PORT, () => {
-  console.log(`Stub API on http://localhost:${PORT} (drop first response: ${DROP_FIRST})`)
+  console.log(`Stub API on http://localhost:${PORT} (drop first response: ${config.dropFirstResponse})`)
 })
