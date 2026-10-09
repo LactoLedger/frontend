@@ -4,7 +4,7 @@ import { rm } from "node:fs/promises";
 import { join } from "node:path";
 import { loadEnv } from "vite";
 import type { Plugin } from "vite";
-import { defineConfig } from "vitest/config";
+import { configDefaults, defineConfig } from "vitest/config";
 import { VitePWA } from "vite-plugin-pwa";
 
 // public/mockServiceWorker.js is only for `npm run dev` with VITE_USE_MOCKS=true. Vite copies all of
@@ -87,6 +87,7 @@ export default defineConfig(({ mode }) => {
       environment: "jsdom",
       setupFiles: ["./src/test/setup.ts"],
       globals: false,
+      exclude: [...configDefaults.exclude, "e2e/**"], // Playwright specs run with `npm run e2e`
       env: { VITE_API_BASE_URL: "http://api.test" }, // Node fetch needs an absolute URL
       restoreMocks: true,
       testTimeout: 15000, // UI tests share the CPU with the other test files
