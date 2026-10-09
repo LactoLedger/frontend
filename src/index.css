@@ -11,6 +11,7 @@
   --color-secondary: #1f2937;
   --color-accent: #d97706;
   --color-accent-tint: #fef3e2;
+  --color-accent-dark: #92400e; /* text on accent-tint: contrast about 6.4:1 (accent itself is only for outlines) */
   --color-success: #15803d;
   --color-success-tint: #e9f6ec;
   --color-error: #b91c1c;
@@ -31,7 +32,7 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-main { padding: 1rem; max-width: 60rem; margin: 0 auto; }
+main { padding: 1rem; width: 100%; max-width: 60rem; margin: 0 auto; }
 main > * + * { margin-top: 0.75rem; }
 
 a { color: var(--color-primary-dark); }
