@@ -92,14 +92,14 @@ describe('saveIntake: queue-first (REQ-NF-RELY-5.1, REQ-NF-RELY-5.2)', () => {
   })
 
   it.each([
-    ['network', createApiError('network')],
-    ['401', createApiError('http', 401)],
-    ['503', createApiError('http', 503)],
-  ])('keeps the record queued on %s', async (_name, error) => {
+    ['network', createApiError('network'), 'retry'],
+    ['401', createApiError('http', 401), 'auth'],
+    ['503', createApiError('http', 503), 'retry'],
+  ])('keeps the record queued on %s', async (_name, error, reason) => {
     const d = deps(async () => {
       throw error
     })
-    expect(await saveIntake(VALUES, CENTER, d)).toEqual({ status: 'queued', reason: 'retry' })
+    expect(await saveIntake(VALUES, CENTER, d)).toEqual({ status: 'queued', reason })
     expect((await d.queue.list())[0]).toMatchObject({ status: 'pending' })
   })
 
@@ -111,5 +111,16 @@ describe('saveIntake: queue-first (REQ-NF-RELY-5.1, REQ-NF-RELY-5.2)', () => {
     await saveIntake(VALUES, CENTER, d)
     const keys = (await d.queue.list()).map((r) => r.idempotencyKey)
     expect(new Set(keys).size).toBe(2)
+  })
+})
+
+describe('saveIntake: expired session (REQ-FUNC-AUTH.5, grace mode)', () => {
+  it("returns { status: 'queued', reason: 'auth' } and sends nothing when the session is unusable", async () => {
+    const send = vi.fn()
+    const d = deps(send)
+    d.loadSession = async () => makeSession({ expiresAt: new Date(Date.now() - 1000).toISOString() })
+    expect(await saveIntake(VALUES, CENTER, d)).toEqual({ status: 'queued', reason: 'auth' })
+    expect(send).not.toHaveBeenCalled()
+    expect((await d.queue.list())[0].status).toBe('pending')
   })
 })
