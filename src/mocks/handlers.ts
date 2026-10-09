@@ -12,7 +12,8 @@ const DEMO_STAFF = { username: "demo-staff", password: "demo-password" };
 const DEMO_BAD_ROLE = { username: "demo-farmer", password: "demo-password" };
 const ADMIN_TOKEN = "mock-token";
 const STAFF_TOKEN = "mock-token-staff";
-const MOCK_SESSION_MS = 10 * 60 * 1000; // short fake expiry
+// Short fake expiry. Dev only: VITE_MOCK_SESSION_SECONDS shortens it (e.g. 20) to try offline grace mode by hand.
+const MOCK_SESSION_MS = (Number(import.meta.env.VITE_MOCK_SESSION_SECONDS) || 10 * 60) * 1000;
 
 // Initial Farmers, for tests that need ids and numbers. The live (mutable) data is in mockDb.
 export const MOCK_FARMERS = seedFarmers().map((farmer) => ({
