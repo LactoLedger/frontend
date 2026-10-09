@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useAuth } from '../../auth/useAuth'
 import { describeApiError } from '../../api/errors'
 import { useOnlineStatus } from '../../hooks/useOnlineStatus'
 import type { CachedFarmer } from './farmerCache'
@@ -19,6 +20,7 @@ interface CacheState {
 // Never blocks the form: the cache is read first, refreshes run in the background.
 export function useFarmerLookup(collectionCenterId: string | null) {
   const online = useOnlineStatus()
+  const { limited } = useAuth() // expired session: the cache is read-only, no API calls
   const [cache, setCache] = useState<CacheState>({ loaded: false, farmers: [], refreshedAt: null })
   const [refreshing, setRefreshing] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -31,7 +33,7 @@ export function useFarmerLookup(collectionCenterId: string | null) {
   }, [])
 
   const refresh = useCallback(async () => {
-    if (!collectionCenterId || controller.current) return
+    if (!collectionCenterId || controller.current || limited) return
     const current = new AbortController()
     controller.current = current
     setRefreshing(true)
@@ -45,7 +47,7 @@ export function useFarmerLookup(collectionCenterId: string | null) {
       if (controller.current === current) controller.current = null
       if (!current.signal.aborted) setRefreshing(false)
     }
-  }, [collectionCenterId, reload])
+  }, [collectionCenterId, reload, limited])
 
   useEffect(() => {
     if (!collectionCenterId) return
@@ -67,6 +69,7 @@ export function useFarmerLookup(collectionCenterId: string | null) {
   // Background refresh when the cache is missing or stale, and again after coming back online.
   const { loaded, refreshedAt } = cache
   useEffect(() => {
+    if (limited) return
     if (!online) {
       wasOffline.current = true
       return
@@ -77,7 +80,7 @@ export function useFarmerLookup(collectionCenterId: string | null) {
       wasOffline.current = false
       void refresh()
     }
-  }, [online, loaded, refreshedAt, refresh])
+  }, [online, loaded, refreshedAt, refresh, limited])
 
   let status: FarmerLookupStatus
   if (!cache.loaded) status = 'loading'
