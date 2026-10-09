@@ -10,7 +10,7 @@ const SYMBOL: Record<ChipTone, string> = {
 };
 const STYLE: Record<ChipTone, string> = {
   success: "bg-success-tint text-success",
-  warning: "bg-accent-tint text-accent",
+  warning: "bg-accent-tint text-accent-dark",
   error: "bg-error-tint text-error",
   neutral: "bg-primary-tint text-secondary",
 };
