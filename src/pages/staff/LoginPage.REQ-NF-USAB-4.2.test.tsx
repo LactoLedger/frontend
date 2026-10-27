@@ -72,7 +72,7 @@ describe('LoginPage (REQ-NF-USAB-4.2, REQ-FUNC-AUTH.1)', () => {
     await user.type(screen.getByLabelText('Username'), 'demo-admin')
     await user.type(screen.getByLabelText('Password'), 'demo-password')
     await user.click(screen.getByRole('button', { name: 'Sign in' }))
-    expect(await screen.findByRole('heading', { name: 'New Milk Intake Record' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Record milk intake' })).toBeInTheDocument()
     expect(await screen.findByText("Demo Collection Center · Central")).toBeInTheDocument()
   })
 
@@ -85,6 +85,6 @@ describe('LoginPage (REQ-NF-USAB-4.2, REQ-FUNC-AUTH.1)', () => {
   it('redirects an authenticated visitor away from /login', async () => {
     await seedSession()
     renderApp('/login')
-    expect(await screen.findByRole('heading', { name: 'New Milk Intake Record' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Record milk intake' })).toBeInTheDocument()
   })
 })
