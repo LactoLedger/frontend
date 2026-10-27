@@ -83,7 +83,7 @@ describe("Inquiry inbox shows exactly what the backend returns (REQ-FUNC-PORTAL.
   it("renders the default list newest first with Open and Replied chips", async () => {
     await open();
     await screen.findByText("Please call me back.");
-    const items = screen.getAllByRole("listitem");
+    const items = within(screen.getByRole("main")).getAllByRole("listitem");
     expect(items[0]).toHaveTextContent("Please call me back.");
     expect(screen.getAllByText("Open")).toHaveLength(3);
     expect(screen.getAllByText("Replied")).toHaveLength(2);
