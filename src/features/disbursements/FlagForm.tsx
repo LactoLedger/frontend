@@ -72,7 +72,7 @@ export default function FlagForm({ record, onFlagged, onRecordChanged }: Props) 
   }
 
   return (
-    <section aria-label="Flag this Disbursement" className="space-y-2 rounded-md border border-border bg-white p-4">
+    <section aria-label="Flag this Disbursement" className="space-y-2 card p-5">
       <h3 className="text-lg font-bold text-primary">Flag this Disbursement</h3>
       <TextAreaField
         label="Reason for the dispute"
