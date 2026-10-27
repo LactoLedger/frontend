@@ -105,9 +105,9 @@ export default function FarmerDetailPanel({ farmerId, onClose, onChanged }: Prop
     });
 
   return (
-    <section aria-labelledby="farmer-detail-heading" className="space-y-4 rounded-md border border-border bg-white p-4">
+    <section aria-labelledby="farmer-detail-heading" className="space-y-4 card p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="farmer-detail-heading" className="text-xl font-bold text-primary">
+        <h2 id="farmer-detail-heading" className="text-lg font-bold text-secondary">
           Farmer {farmer.mobileNumber}
         </h2>
         <button type="button" className="btn btn-secondary" onClick={onClose}>
