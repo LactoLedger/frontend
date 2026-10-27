@@ -8,10 +8,13 @@ export default function ForbiddenPage() {
   const { status, role } = useAuth()
   const hasStaffSession = status === 'authenticated' && isStaffRole(role)
   return (
-    <main className="!mt-12 !max-w-md text-center">
-      <h1 className="text-2xl font-bold text-error">Access denied</h1>
-      <p>You do not have access to this page.</p>
-      <Link to={hasStaffSession ? '/intake/new' : '/login'} className="btn btn-primary">
+    <main className="!mt-12 !max-w-sm text-center">
+      <div className="mb-5 inline-flex h-16 w-16 items-center justify-center rounded-2xl bg-error-tint text-error">
+        <span aria-hidden="true" className="text-3xl font-bold">!</span>
+      </div>
+      <h1 className="text-xl font-bold">Access denied</h1>
+      <p className="text-sm text-gray-500">You do not have access to this page.</p>
+      <Link to={hasStaffSession ? '/intake/new' : '/login'} className="btn btn-primary mt-4 px-6">
         {hasStaffSession ? 'Go to Intake' : 'Go to sign in'}
       </Link>
     </main>
