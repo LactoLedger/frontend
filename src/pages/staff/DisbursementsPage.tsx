@@ -4,8 +4,11 @@ import DisbursementsView from "../../features/disbursements/DisbursementsView";
 // the forms (REQ-FUNC-DISB.1, .6, .7; TBD-07 is OPEN, UX only: the backend enforces it).
 export default function DisbursementsPage() {
   return (
-    <main className="space-y-6">
-      <h1 className="text-2xl font-bold text-primary">Disbursements</h1>
+    <main className="!mx-0 !max-w-6xl space-y-6">
+      <div>
+        <h1 className="page-title">Disbursements</h1>
+        <p className="page-subtitle">Track payments from initiation through confirmation.</p>
+      </div>
       <DisbursementsView />
     </main>
   );
