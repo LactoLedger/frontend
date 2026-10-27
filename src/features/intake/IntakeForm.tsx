@@ -193,7 +193,7 @@ export default function IntakeForm() {
 
   if (result) {
     return (
-      <section role="status" className="space-y-3 rounded-md border border-border bg-success-tint p-4">
+      <section role="status" className="card space-y-3 !bg-success-tint p-6">
         <h2 ref={confirmationRef} tabIndex={-1} className="text-xl font-bold text-success">
           {result.kind === 'queued' ? 'Saved on this device' : 'Intake saved'}
         </h2>
@@ -222,7 +222,7 @@ export default function IntakeForm() {
   }
 
   return (
-    <form noValidate onSubmit={(event) => void handleSubmit(event)} className="space-y-4">
+    <form noValidate onSubmit={(event) => void handleSubmit(event)} className="card space-y-4 p-6">
       {center ? (
         <p className="font-medium">Recording for {center.name}</p>
       ) : (
@@ -247,6 +247,7 @@ export default function IntakeForm() {
         inputRef={farmerRef}
       />
 
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
       <DecimalField
         label="Milk volume (liters)"
         value={values.volume}
@@ -267,6 +268,8 @@ export default function IntakeForm() {
         onBlur={() => setError('lr', validateLr(values.lr))}
         onEnter={() => fatRef.current?.focus()}
       />
+      </div>
+      <div className="sm:w-1/2">
       <DecimalField
         label="Fat %"
         value={values.fat}
@@ -277,11 +280,13 @@ export default function IntakeForm() {
         onBlur={() => setError('fat', validateFat(values.fat))}
       />
 
+      </div>
+
       <p role="alert" className="field-error">
         {formError}
       </p>
       <button type="submit" className="btn btn-primary w-full" disabled={submitting || !center}>
-        {submitting ? 'Saving…' : 'Save Intake'}
+        {submitting ? 'Saving…' : 'Record intake'}
       </button>
     </form>
   )
