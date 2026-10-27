@@ -1,4 +1,4 @@
-import { act, screen } from '@testing-library/react'
+import { act, screen, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { afterEach, describe, expect, it } from 'vitest'
 import { server } from '../../mocks/server'
@@ -30,10 +30,11 @@ describe('StaffShell (SRS §4.1)', () => {
   it('renders nav items as links with aria-current on the active one', async () => {
     await seedSession()
     renderApp('/farmers')
-    const farmers = await screen.findByRole('link', { name: 'Farmers' })
+    const mainNav = within(await screen.findByRole('navigation', { name: 'Main' }))
+    const farmers = mainNav.getByRole('link', { name: 'Farmers' })
     expect(farmers).toHaveAttribute('aria-current', 'page')
-    for (const name of ['Intake', 'Collection Centers', 'Disbursements', 'Inquiries']) {
-      const link = screen.getByRole('link', { name })
+    for (const name of ['Milk Intake', 'Collection Centers', 'Disbursements', 'Inquiries']) {
+      const link = mainNav.getByRole('link', { name })
       expect(link).toHaveAttribute('href')
       expect(link).not.toHaveAttribute('aria-current')
     }
