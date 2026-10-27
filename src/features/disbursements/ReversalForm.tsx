@@ -111,7 +111,7 @@ export default function ReversalForm({ record, onCreated, onRecordChanged, onUnk
   }
 
   return (
-    <section aria-label="Create Reversal" className="space-y-3 rounded-md border border-border bg-white p-4">
+    <section aria-label="Create Reversal" className="space-y-3 card p-5">
       <h3 className="text-lg font-bold text-primary">Create Reversal</h3>
       <TextAreaField
         label="Reason for the Reversal"
