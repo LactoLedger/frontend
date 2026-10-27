@@ -42,7 +42,7 @@ const VIEWS: { name: string; open: (page: Page) => Promise<void> }[] = [
     name: 'Intake',
     open: async (page) => {
       await signInAs(page, 'demo-admin')
-      await expect(page.getByRole('heading', { name: 'New Milk Intake Record' })).toBeVisible()
+      await expect(page.getByRole('heading', { name: 'Record milk intake' })).toBeVisible()
       await expect(page.getByText(/Farmer list updated/)).toBeVisible()
     },
   },
@@ -50,7 +50,7 @@ const VIEWS: { name: string; open: (page: Page) => Promise<void> }[] = [
     name: 'Farmers (one selected)',
     open: async (page) => {
       await signInAs(page, 'demo-admin')
-      await page.getByRole('link', { name: 'Farmers' }).click()
+      await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Farmers' }).click()
       await page.locator('table tbody button').first().click()
       await expect(page.locator('table tbody button[aria-current="true"]')).toHaveCount(1)
     },
@@ -59,7 +59,7 @@ const VIEWS: { name: string; open: (page: Page) => Promise<void> }[] = [
     name: 'Collection Centers (Admin)',
     open: async (page) => {
       await signInAs(page, 'demo-admin')
-      await page.getByRole('link', { name: 'Collection Centers' }).click()
+      await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Collection Centers' }).click()
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
     },
   },
@@ -67,7 +67,7 @@ const VIEWS: { name: string; open: (page: Page) => Promise<void> }[] = [
     name: 'Inquiries',
     open: async (page) => {
       await signInAs(page, 'demo-admin')
-      await page.getByRole('link', { name: 'Inquiries' }).click()
+      await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Inquiries' }).click()
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
     },
   },
@@ -75,7 +75,7 @@ const VIEWS: { name: string; open: (page: Page) => Promise<void> }[] = [
     name: 'Disbursements (one selected)',
     open: async (page) => {
       await signInAs(page, 'demo-admin')
-      await page.getByRole('link', { name: 'Disbursements' }).click()
+      await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Disbursements' }).click()
       await page.getByRole('button', { name: /^View details/ }).first().click()
       await expect(page.locator('button[aria-current="true"]')).toHaveCount(1)
     },
