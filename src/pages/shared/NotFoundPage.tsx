@@ -8,10 +8,13 @@ export default function NotFoundPage() {
   const { status, role } = useAuth()
   const hasStaffSession = status === 'authenticated' && isStaffRole(role)
   return (
-    <main className="!mt-12 !max-w-md text-center">
-      <h1 className="text-2xl font-bold text-primary">Page not found</h1>
-      <p>This page does not exist.</p>
-      <Link to={hasStaffSession ? '/intake/new' : '/login'} className="btn btn-primary">
+    <main className="!mt-12 !max-w-sm text-center">
+      <div className="mb-5 inline-flex h-16 w-16 items-center justify-center rounded-2xl bg-[#f1f0ec] text-gray-500">
+        <span aria-hidden="true" className="text-3xl font-bold">?</span>
+      </div>
+      <h1 className="text-xl font-bold">Page not found</h1>
+      <p className="text-sm text-gray-500">This page does not exist.</p>
+      <Link to={hasStaffSession ? '/intake/new' : '/login'} className="btn btn-primary mt-4 px-6">
         {hasStaffSession ? 'Go to Intake' : 'Go to sign in'}
       </Link>
     </main>
