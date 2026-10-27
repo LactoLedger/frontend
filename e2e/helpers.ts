@@ -84,7 +84,7 @@ export async function enterIntake(page: Page, input: IntakeInput = {}): Promise<
   await page.keyboard.type(lr)
   await page.keyboard.press('Enter')
   await page.keyboard.type(fat)
-  await page.getByRole('button', { name: 'Save Intake' }).click()
+  await page.getByRole('button', { name: 'Record intake' }).click()
 }
 
 /** Enters an Intake, waits for the confirmation card and returns its heading text. */
