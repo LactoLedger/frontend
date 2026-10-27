@@ -74,7 +74,7 @@ export default function RegisterFarmerForm({ onChanged }: RegisterFarmerFormProp
 
   return (
     <section aria-labelledby="register-heading" className="space-y-3">
-      <h2 id="register-heading" className="text-xl font-bold text-primary">
+      <h2 id="register-heading" className="text-lg font-bold text-secondary">
         Register New Farmer
       </h2>
       <form noValidate onSubmit={(event) => void handleSubmit(event)} className="space-y-4">
@@ -124,7 +124,7 @@ export default function RegisterFarmerForm({ onChanged }: RegisterFarmerFormProp
       </form>
 
       {registered && (
-        <div className="space-y-3 rounded-md border border-border bg-white p-4" role="region" aria-label="New Farmer">
+        <div className="space-y-3 card p-5" role="region" aria-label="New Farmer">
           <p className="font-medium">Farmer {registered.mobileNumber} was registered.</p>
           {!registered.registrationComplete && (
             <ConsentPanel
