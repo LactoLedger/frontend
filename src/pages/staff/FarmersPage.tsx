@@ -1,5 +1,6 @@
 import { useCallback, useState } from "react";
 import type { FarmerRecord } from "../../api/types";
+import ManageTabs from "../../components/shell/ManageTabs";
 import OfflineNotice from "../../components/form/OfflineNotice";
 import { useAuth } from "../../auth/useAuth";
 import { farmerCache } from "../../features/farmers/farmerCache";
@@ -37,8 +38,12 @@ export default function FarmersPage() {
   );
 
   return (
-    <main className="space-y-6">
-      <h1 className="text-2xl font-bold text-primary">Farmers</h1>
+    <main className="!mx-0 !max-w-6xl space-y-6">
+      <div>
+        <h1 className="page-title">Farmers</h1>
+        <p className="page-subtitle">Manage Farmer registrations.</p>
+      </div>
+      <ManageTabs />
       <OfflineNotice />
       <FarmerList
         params={params}
