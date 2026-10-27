@@ -32,7 +32,7 @@ async function startOfflineSession(page: Page, setOffline: (offline: boolean) =>
   await waitForServiceWorkerControl(page)
   await setOffline(true)
   await page.reload() // the app shell must come from the precache
-  await expect(page.getByRole('heading', { name: 'New Milk Intake Record' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Record milk intake' })).toBeVisible()
   await expect(page.getByText('Offline', { exact: true })).toBeVisible()
   await waitForFarmerList(page)
 }
@@ -167,7 +167,7 @@ test('REQ-FUNC-AUTH.5: offline grace mode records Intakes after expiry and sends
   await expect(page.getByRole('button', { name: 'Sign in to send' })).toHaveCount(0)
   const navLinks = page.getByRole('navigation', { name: 'Main' }).getByRole('link')
   await expect(navLinks).toHaveCount(1)
-  await expect(navLinks.first()).toHaveText('Intake')
+  await expect(navLinks.first()).toHaveText('Milk Intake')
 
   expect(await recordIntake(page)).toBe('Saved on this device')
   await expect(page.getByText(/Sign in to send 1 Intake/)).toBeVisible()
