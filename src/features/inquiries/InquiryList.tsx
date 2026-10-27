@@ -40,7 +40,7 @@ export default function InquiryList() {
 
   return (
     <section aria-labelledby="inquiry-list-heading" className="space-y-3">
-      <h2 id="inquiry-list-heading" className="text-xl font-bold text-primary">
+      <h2 id="inquiry-list-heading" className="text-lg font-bold text-secondary">
         Inquiries from Farmers
       </h2>
       {error && (
@@ -59,7 +59,7 @@ export default function InquiryList() {
           const inquiry = replied[loadedItem.inquiryId] ?? loadedItem;
           const done = isReplied(inquiry);
           return (
-            <li key={loadedItem.inquiryId} className="space-y-2 rounded-md border border-border bg-white p-4">
+            <li key={loadedItem.inquiryId} className="space-y-2 card p-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="font-medium">
                   Farmer {mobileById.get(inquiry.farmerId) ?? "not in the saved list"}
