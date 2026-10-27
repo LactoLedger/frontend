@@ -71,7 +71,7 @@ export default function FarmerList({ params, version, selectedId, onParams, onSe
 
   return (
     <section aria-labelledby="farmer-list-heading" className="space-y-3">
-      <h2 id="farmer-list-heading" className="text-xl font-bold text-primary">
+      <h2 id="farmer-list-heading" className="text-lg font-bold text-secondary">
         Registered Farmers
       </h2>
       <div className="grid gap-3 md:grid-cols-3">
