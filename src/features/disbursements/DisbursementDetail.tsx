@@ -87,7 +87,7 @@ export default function DisbursementDetail({
 
   if (!record) {
     return (
-      <section ref={sectionRef} tabIndex={-1} aria-label="Disbursement details" className="space-y-2 rounded-md border border-border bg-white p-4">
+      <section ref={sectionRef} tabIndex={-1} aria-label="Disbursement details" className="space-y-2 card p-5">
         {ownFetch && "notFound" in ownFetch ? (
           <FormMessage>This Disbursement was not found.</FormMessage>
         ) : (
@@ -107,7 +107,7 @@ export default function DisbursementDetail({
   const chainReason = original?.disputeReason ?? (originalId ? null : record.disputeReason);
 
   return (
-    <section ref={sectionRef} tabIndex={-1} aria-label="Disbursement details" className="space-y-4 rounded-md border border-border bg-white p-4">
+    <section ref={sectionRef} tabIndex={-1} aria-label="Disbursement details" className="space-y-4 card p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-lg font-bold text-primary">Disbursement {shortId(record.disbursementId)}</h2>
         <button type="button" className="btn btn-secondary" onClick={onClose}>
