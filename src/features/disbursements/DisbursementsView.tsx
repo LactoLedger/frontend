@@ -155,7 +155,7 @@ export default function DisbursementsView() {
       )}
 
       <section aria-labelledby="disbursement-list-heading" className="space-y-3">
-        <h2 id="disbursement-list-heading" className="text-xl font-bold text-primary">
+        <h2 id="disbursement-list-heading" className="text-lg font-bold text-secondary">
           Disbursements
         </h2>
         <div className="grid gap-3 sm:grid-cols-2">
