@@ -22,7 +22,7 @@ export default function DisbursementList({ items, known, mobileById, selectedId,
         // Derived from the loaded records only; the detail panel fetches the other side if needed.
         const reversedBy = known.find((other) => other.reversalOfDisbursementId === record.disbursementId);
         return (
-          <li key={record.disbursementId} className="space-y-2 rounded-md border border-border bg-white p-4">
+          <li key={record.disbursementId} className="space-y-2 card p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="font-medium">
                 Farmer {mobileById.get(record.farmerId) ?? "not in the saved list"}
