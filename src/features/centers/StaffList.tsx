@@ -33,7 +33,7 @@ export default function StaffList({ centerId, params, version, onParams }: Staff
 
   return (
     <section aria-labelledby="staff-heading" className="space-y-3">
-      <h2 id="staff-heading" className="text-xl font-bold text-primary">
+      <h2 id="staff-heading" className="text-lg font-bold text-secondary">
         Staff/Admin accounts
       </h2>
       {error && (
