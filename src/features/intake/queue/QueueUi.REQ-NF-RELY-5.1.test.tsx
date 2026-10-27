@@ -166,7 +166,7 @@ describe('saving, logout and login (REQ-NF-RELY-5.1, REQ-NF-RELY-5.2)', () => {
     await user.type(screen.getByRole('combobox'), GOOD.slice(-4))
     await user.click(await screen.findByRole('option', { name: new RegExp(GOOD) }))
     await user.keyboard('20{Enter}28{Enter}4.5')
-    await user.click(screen.getByRole('button', { name: 'Save Intake' }))
+    await user.click(screen.getByRole('button', { name: 'Record intake' }))
     expect(await screen.findByText(/sent when you are back online/)).toBeInTheDocument()
     expect(await screen.findByText(/1 waiting to send/)).toBeInTheDocument()
     server.use(http.post(INTAKES, () => created()))
@@ -190,7 +190,7 @@ describe('saving, logout and login (REQ-NF-RELY-5.1, REQ-NF-RELY-5.2)', () => {
     await user.type(screen.getByRole('combobox'), GOOD.slice(-4))
     await user.click(await screen.findByRole('option', { name: new RegExp(GOOD) }))
     await user.keyboard('20{Enter}28{Enter}4.5')
-    await user.click(screen.getByRole('button', { name: 'Save Intake' }))
+    await user.click(screen.getByRole('button', { name: 'Record intake' }))
 
     expect(await screen.findByRole('heading', { name: 'Staff/Admin Login' })).toBeInTheDocument()
     expect(await queue.list()).toHaveLength(1)
