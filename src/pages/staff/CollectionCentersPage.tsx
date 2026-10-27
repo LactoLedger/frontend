@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useAuth } from "../../auth/useAuth";
 import { useRole } from "../../auth/useRole";
+import ManageTabs from "../../components/shell/ManageTabs";
 import OfflineNotice from "../../components/form/OfflineNotice";
 import CreateCenterForm from "../../features/centers/CreateCenterForm";
 import CreateStaffForm from "../../features/centers/CreateStaffForm";
@@ -16,12 +17,16 @@ export default function CollectionCentersPage() {
   const [version, setVersion] = useState(0);
 
   return (
-    <main className="space-y-6">
-      <h1 className="text-2xl font-bold text-primary">Collection Centers</h1>
+    <main className="!mx-0 !max-w-6xl space-y-6">
+      <div>
+        <h1 className="page-title">Collection Centers</h1>
+        <p className="page-subtitle">Manage Collection Center records.</p>
+      </div>
+      <ManageTabs />
       <OfflineNotice />
 
       <section aria-labelledby="own-center-heading" className="space-y-1">
-        <h2 id="own-center-heading" className="text-xl font-bold text-primary">
+        <h2 id="own-center-heading" className="text-lg font-bold text-secondary">
           Your Collection Center
         </h2>
         {center ? (
