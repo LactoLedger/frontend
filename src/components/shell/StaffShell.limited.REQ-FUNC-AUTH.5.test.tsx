@@ -33,7 +33,7 @@ async function enterIntake(user: ReturnType<typeof userEvent.setup>) {
   await user.type(screen.getByRole('combobox'), GOOD.slice(-4))
   await user.click(await screen.findByRole('option', { name: new RegExp(GOOD) }))
   await user.keyboard('20{Enter}28{Enter}4.5')
-  await user.click(screen.getByRole('button', { name: 'Save Intake' }))
+  await user.click(screen.getByRole('button', { name: 'Record intake' }))
 }
 
 describe('limited mode in the Staff shell (REQ-FUNC-AUTH.5, REQ-NF-RELY-5.1)', () => {
@@ -43,7 +43,7 @@ describe('limited mode in the Staff shell (REQ-FUNC-AUTH.5, REQ-NF-RELY-5.1)', (
     expect(screen.queryByRole('button', { name: 'Sign in to send' })).not.toBeInTheDocument()
     const nav = screen.getByRole('navigation', { name: 'Main' })
     expect(nav.querySelectorAll('a')).toHaveLength(1)
-    expect(screen.getByRole('link', { name: 'Intake' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Milk Intake' })).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Farmers' })).not.toBeInTheDocument()
   })
 
