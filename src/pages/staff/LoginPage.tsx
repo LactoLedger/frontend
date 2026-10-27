@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
-import { Navigate, useLocation, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { isApiError } from '../../api/errors'
 import { isStorageError } from '../../auth/authErrors'
 import { validatePassword, validateUsername } from '../../auth/loginValidation'
@@ -59,16 +59,19 @@ export default function LoginPage() {
 
   return (
     <main className="!mt-8 !max-w-md">
-      <h1 className="text-2xl font-bold text-primary">Staff/Admin Login</h1>
+      <div className="text-center">
+        <p className="text-2xl font-bold tracking-tight text-primary">LactoLedger</p>
+        <h1 className="mt-2 text-sm font-normal text-gray-500">Staff/Admin Login</h1>
+      </div>
       {expired && (
-        <p role="status" className="rounded-md bg-accent-tint p-3 text-secondary">
+        <p role="status" className="rounded-xl bg-accent-tint p-3 text-secondary">
           Your session has ended. Please sign in again.
           {unsent > 0 && ' Saved Intakes will be sent after you sign in.'}
         </p>
       )}
-      <form noValidate onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
+      <form noValidate onSubmit={(e) => void handleSubmit(e)} className="card space-y-4 p-8">
         <div>
-          <label htmlFor="username" className="block font-medium">
+          <label htmlFor="username" className="mb-1.5 block text-sm font-medium">
             Username
           </label>
           <input
@@ -92,7 +95,7 @@ export default function LoginPage() {
           </p>
         </div>
         <div>
-          <label htmlFor="password" className="block font-medium">
+          <label htmlFor="password" className="mb-1.5 block text-sm font-medium">
             Password
           </label>
           <input
@@ -112,12 +115,20 @@ export default function LoginPage() {
             {passwordError}
           </p>
         </div>
+        <p className="text-xs text-gray-500">
+          Your Collection Center is determined from your sign-in. There is no Collection Center selection step.
+        </p>
         <p role="alert" className="field-error">
           {formError}
         </p>
         <button type="submit" className="btn btn-primary w-full" disabled={submitting}>
           {submitting ? 'Signing in…' : 'Sign in'}
         </button>
+        <div className="border-t border-gray-100 pt-5 text-center">
+          <Link to="/portal/login" className="text-sm text-gray-500 underline">
+            Farmer? Go to the Farmer Portal instead →
+          </Link>
+        </div>
       </form>
     </main>
   )
