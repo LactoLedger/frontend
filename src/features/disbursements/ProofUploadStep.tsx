@@ -136,7 +136,7 @@ export default function ProofUploadStep({ record, onRecordChanged, onConfirmed }
   }
 
   return (
-    <section aria-label="Upload Proof of Payment" className="space-y-3 rounded-md border border-border bg-white p-4">
+    <section aria-label="Upload Proof of Payment" className="space-y-3 card p-5">
       <h3 className="text-lg font-bold text-primary">Proof of Payment</h3>
       <p>
         Status: <StatusChip tone={statusTone(current.status)}>{statusLabel(current.status)}</StatusChip>
