@@ -62,7 +62,7 @@ async function fillMeasurements(user: ReturnType<typeof userEvent.setup>) {
   await user.type(field('Fat %'), '4.5')
 }
 
-const save = () => screen.getByRole('button', { name: 'Save Intake' })
+const save = () => screen.getByRole('button', { name: 'Record intake' })
 
 describe('IntakeForm validation (REQ-NF-USAB-4.2, REQ-FUNC-PRICE.7)', () => {
   it('shows an invalid Fat % directly under the field, wired with aria-describedby, and sends nothing', async () => {
@@ -136,8 +136,8 @@ describe('IntakeForm submission', () => {
     await user.click(save()) // 1 tap
     expect(await screen.findByRole('heading', { name: 'Intake saved' })).toBeInTheDocument()
     expect(counter.calls).toBe(1)
-    expect(screen.getByRole('link', { name: 'Intake' })).toHaveAttribute('aria-current', 'page')
-    expect(screen.getByRole('heading', { name: 'New Milk Intake Record' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Milk Intake' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('heading', { name: 'Record milk intake' })).toBeInTheDocument()
   })
 
   it('sends exactly one request for a double tap on Save', async () => {
@@ -246,7 +246,7 @@ describe('IntakeForm submission', () => {
     await user.type(screen.getByLabelText('Password'), 'demo-password')
     await user.click(screen.getByRole('button', { name: 'Sign in' }))
 
-    await screen.findByRole('heading', { name: 'New Milk Intake Record' })
+    await screen.findByRole('heading', { name: 'Record milk intake' })
     expect(farmerBox()).toHaveValue(GOOD)
     expect(field('Milk volume (liters)')).toHaveValue('20')
     expect(field('LR (lactometer reading)')).toHaveValue('28')
