@@ -177,8 +177,8 @@ export default function NewDisbursementForm({ lookup, onCreated, onUnknownOutcom
 
   return (
     <form onSubmit={(event) => void handleSubmit(event)} noValidate aria-labelledby="new-disbursement-heading">
-      <fieldset disabled={!online} className="space-y-4 rounded-md border border-border bg-white p-4">
-        <legend id="new-disbursement-heading" className="px-1 text-xl font-bold text-primary">
+      <fieldset disabled={!online} className="space-y-4 card p-5">
+        <legend id="new-disbursement-heading" className="px-1 text-lg font-bold text-secondary">
           New Disbursement
         </legend>
         <p>Record a payment you have already made. LactoLedger does not send money.</p>
