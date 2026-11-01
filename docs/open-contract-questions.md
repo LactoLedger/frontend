@@ -102,4 +102,7 @@ One page, all five stages. Each row says what the frontend ASSUMES, the file tha
 4. **TBD-06, session length.** Today: never hardcoded; the session ends at the `expiresAt` the server returns. The token is in memory, so a reload also ends it.
 5. **Missing route row in SRS §4.1.** `/aggregator/login` (and the `/aggregator` redirect) are not in the §4.1 route table. The prototype also notes that no separate login screen is specified. Decision needed: add the rows or confirm another entry point.
 6. **Small-cohort disclosure risk.** A Collection Center with very few Farmers can make an aggregate row effectively individual data (Constraint 8a). The backend implements no threshold, suppression or merging, and the frontend does not add one: every Center is shown as received. Decision needed before pilot go-live.
-7. **Decimal wire format (see also P7).** Number or string is unconfirmed; the frontend types accept both and shows the value as received.
+7. **Decimal wire format: RESOLVED** by the backend's real responses: BigDecimal is sent as a JSON number (43.50 arrives as 43.5). The dashboard pads to two places with text operations (see `api-assumptions.md`).
+8. **Period presets and the meaning of "Last 3 months".** The dashboard offers "This month", "Last month" and "Last 3 months (including this month)" (UTC days). Decision needed: are these the right presets, and does "Last 3 months" include the current month?
+9. **Region grouping.** Wanted or not? It would need a backend endpoint; the client will not sum Centers by region.
+10. **Small-cohort disclosure (TBD-38 e).** Open, see item 6: the per-Center table can single out a Center with very few Farmers.
