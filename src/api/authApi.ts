@@ -28,3 +28,17 @@ export async function portalLogin(
   });
   return data;
 }
+
+// Aggregator Management login: auth=false (a 401 means the sign-in failed, never an expired session).
+// The backend answers 401 for any bad credential.
+export async function aggregatorLogin(
+  username: string,
+  password: string,
+): Promise<LoginData> {
+  const { data } = await request<LoginData>("/api/v1/auth/aggregator/login", {
+    method: "POST",
+    body: { username, password },
+    auth: false,
+  });
+  return data;
+}
