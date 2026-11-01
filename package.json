@@ -11,6 +11,7 @@
     "test:run": "vitest run",
     "preview": "vite preview",
     "stub:api": "node scripts/stub-api.mjs",
+    "smoke:aggregate": "node scripts/smoke-aggregate.mjs",
     "dev:mock": "node scripts/dev-mock.mjs",
     "check:dist": "node scripts/check-dist.mjs",
     "icons": "node scripts/make-placeholder-icons.mjs",
