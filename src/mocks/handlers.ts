@@ -153,6 +153,28 @@ function paged<T>(items: T[], searchParams: URLSearchParams) {
   };
 }
 
+// STRICT paging for the portal routes (the backend answers 400 outside page >= 1, limit 1..100).
+function strictPaging(request: Request): { page: number; limit: number } | null {
+  const params = new URL(request.url).searchParams;
+  const read = (name: string, fallback: number) => {
+    const raw = params.get(name);
+    return raw === null ? fallback : /^\d+$/.test(raw) ? Number.parseInt(raw, 10) : Number.NaN;
+  };
+  const page = read("page", 1);
+  const limit = read("limit", 20);
+  return page >= 1 && limit >= 1 && limit <= 100 ? { page, limit } : null;
+}
+
+function pagedWindow<T>(items: T[], { page, limit }: { page: number; limit: number }) {
+  const start = (page - 1) * limit;
+  return ok(items.slice(start, start + limit), {
+    total: items.length,
+    page,
+    limit,
+    totalPages: Math.ceil(items.length / limit),
+  });
+}
+
 // Documented magic values (Stage 5). The mock never knows or compares a balance.
 export const MOCK_BALANCE = "12345.50"; // GET /farmers/:id/ledger always returns this constant
 export const OVER_BALANCE_AMOUNT = "999999"; // POST /disbursements with this amount -> 409
@@ -232,6 +254,52 @@ export const handlers = [
     const months = new URL(request.url).searchParams.get("months");
     if (months !== null && !/^(?:[1-9]|1\d|2[0-4])$/.test(months)) return invalid();
     return ok(caller.mobileNumber === "0771000001" ? DASHBOARD_WITH_HISTORY : DASHBOARD_EMPTY);
+  }),
+
+  // Farmer Portal receipts and Inquiries: each Farmer only ever receives their own store.
+  http.get("*/api/v1/portal/receipts", ({ request }) => {
+    const caller = portalGuard(request);
+    if (caller instanceof Response) return caller;
+    const window = strictPaging(request);
+    if (window === null) return invalid();
+    return pagedWindow(db.portalReceipts[caller.mobileNumber] ?? [], window);
+  }),
+
+  http.get("*/api/v1/portal/inquiries", ({ request }) => {
+    const caller = portalGuard(request);
+    if (caller instanceof Response) return caller;
+    const window = strictPaging(request);
+    if (window === null) return invalid();
+    return pagedWindow(db.portalInquiries[caller.mobileNumber] ?? [], window);
+  }),
+
+  // Body must be exactly { inquiryText } (trimmed 1..1000). NO duplicate protection, like the backend (TBD-36).
+  // db.dropNextResponse: the Inquiry is saved, then the connection drops (a test of the unknown outcome).
+  http.post("*/api/v1/inquiries", async ({ request }) => {
+    const caller = portalGuard(request);
+    if (caller instanceof Response) return caller;
+    const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+    if (!body || typeof body !== "object" || Array.isArray(body)) return invalid();
+    if (Object.keys(body).length !== 1 || !("inquiryText" in body)) return invalid();
+    if (!isText(body.inquiryText) || body.inquiryText.trim() === "") return fail(400, "Inquiry text is required");
+    const text = body.inquiryText.trim();
+    if (text.length > 1000) return invalid();
+    const inquiry = {
+      inquiryId: crypto.randomUUID(),
+      farmerId: "mock-portal-farmer-1",
+      collectionCenterId: MOCK_CENTER.collectionCenterId,
+      inquiryText: text,
+      submissionTimestamp: new Date().toISOString().slice(0, 19),
+      status: "OPEN",
+      replyText: null,
+      replyTimestamp: null,
+    };
+    db.portalInquiries[caller.mobileNumber] = [inquiry, ...(db.portalInquiries[caller.mobileNumber] ?? [])];
+    if (db.dropNextResponse) {
+      db.dropNextResponse = false;
+      return HttpResponse.error();
+    }
+    return ok(inquiry, null, 201);
   }),
 
   // ---- Collection Centers and Staff/Admin accounts (SRS §4.3.4, implemented in the backend) ----
