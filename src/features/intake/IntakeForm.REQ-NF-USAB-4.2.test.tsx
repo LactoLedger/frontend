@@ -234,23 +234,34 @@ describe('IntakeForm submission', () => {
   })
 
   it('restores typed values after the session expires while typing (REQ-NF-USAB-4.3)', async () => {
-    await seedSession('COLLECTION_CENTER_ADMIN', 2500)
-    renderApp('/intake/new')
-    await screen.findByText(/Farmer list updated/)
-    const user = userEvent.setup()
-    await pickFarmer(user)
-    await fillMeasurements(user)
+    // The expiry is driven by a fake clock, not by wall time: typing can take any amount of real time on a slow
+    // machine, and the session still ends exactly after the values were typed.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'], shouldAdvanceTime: true })
+    try {
+      await seedSession('COLLECTION_CENTER_ADMIN', 60 * 60 * 1000)
+      renderApp('/intake/new')
+      await screen.findByText(/Farmer list updated/)
+      const user = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) })
+      await pickFarmer(user)
+      await fillMeasurements(user)
+      expect(field('Fat %')).toHaveValue('4.5')
 
-    expect(await screen.findByRole('heading', { name: 'Staff/Admin Login' }, { timeout: 4000 })).toBeInTheDocument()
-    await user.type(screen.getByLabelText('Username'), 'demo-admin')
-    await user.type(screen.getByLabelText('Password'), 'demo-password')
-    await user.click(screen.getByRole('button', { name: 'Sign in' }))
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(60 * 60 * 1000 + 1000)
+      })
+      expect(await screen.findByRole('heading', { name: 'Staff/Admin Login' }, { timeout: 4000 })).toBeInTheDocument()
+      await user.type(screen.getByLabelText('Username'), 'demo-admin')
+      await user.type(screen.getByLabelText('Password'), 'demo-password')
+      await user.click(screen.getByRole('button', { name: 'Sign in' }))
 
-    await screen.findByRole('heading', { name: 'Record milk intake' })
-    expect(farmerBox()).toHaveValue(GOOD)
-    expect(field('Milk volume (liters)')).toHaveValue('20')
-    expect(field('LR (lactometer reading)')).toHaveValue('28')
-    expect(field('Fat %')).toHaveValue('4.5')
+      await screen.findByRole('heading', { name: 'Record milk intake' })
+      expect(farmerBox()).toHaveValue(GOOD)
+      expect(field('Milk volume (liters)')).toHaveValue('20')
+      expect(field('LR (lactometer reading)')).toHaveValue('28')
+      expect(field('Fat %')).toHaveValue('4.5')
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })
 
