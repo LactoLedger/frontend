@@ -3,6 +3,7 @@ import { defineConfig, devices } from '@playwright/test'
 const CI = Boolean(process.env.CI)
 const APP = 'http://localhost:4173' // build + vite preview + stub API (scripts/e2e-servers.mjs)
 const MOCK = 'http://localhost:5174' // vite dev in MSW mock mode (scripts/dev-mock.mjs)
+const MOCK_SHORT = 'http://localhost:5175' // same, with a 10 second mock session (role-walkthrough expiry tests only)
 
 // The stub API keeps state in memory and is shared by every `sw` test: one worker, tests in order.
 export default defineConfig({
@@ -31,6 +32,12 @@ export default defineConfig({
       testMatch: /ui-audit\.spec\.ts/,
       use: { ...devices['Desktop Chrome'], baseURL: MOCK, serviceWorkers: 'allow' },
     },
+    {
+      // Staff/Admin role walkthrough against MSW mocks (no backend exists yet). Same baseURL as `ui-audit`.
+      name: 'roles',
+      testMatch: /role-walkthrough\.spec\.ts/,
+      use: { ...devices['Desktop Chrome'], baseURL: MOCK, serviceWorkers: 'allow' },
+    },
   ],
   webServer: [
     {
@@ -45,6 +52,14 @@ export default defineConfig({
       url: `${MOCK}/`,
       reuseExistingServer: !CI,
       timeout: 120_000,
+    },
+    {
+      // Only for the session-expiry tests of project `roles`: a separate server so .env is never touched.
+      command: 'node scripts/dev-mock.mjs --port 5175 --strictPort --host localhost',
+      url: `${MOCK_SHORT}/`,
+      reuseExistingServer: !CI,
+      timeout: 120_000,
+      env: { VITE_MOCK_SESSION_SECONDS: '10' },
     },
   ],
 })
