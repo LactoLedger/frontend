@@ -48,7 +48,7 @@ describe("Aggregator login page (REQ-FUNC-AUTH.4)", () => {
         body = await request.json();
         return HttpResponse.json({
           success: true,
-          data: { token: "t", tokenType: "Bearer", expiresAt: new Date(Date.now() + 60_000).toISOString(), role: "AGGREGATOR_MANAGEMENT" },
+          data: { token: "mock-aggregator-token", tokenType: "Bearer", expiresAt: new Date(Date.now() + 60_000).toISOString(), role: "AGGREGATOR_MANAGEMENT" },
           error: null,
           meta: null,
         });
@@ -59,7 +59,7 @@ describe("Aggregator login page (REQ-FUNC-AUTH.4)", () => {
     await screen.findByRole("heading", { name: "Network overview" });
     expect(body).toEqual({ username: "demo-aggregator", password: "demo-password" });
     await waitFor(() => expect(currentLocation()).toBe("/aggregator/dashboard"));
-    expect(getAggregatorToken()).toBe("t");
+    expect(getAggregatorToken()).toBe("mock-aggregator-token");
   });
 
   it("every 401 shows the same generic text and never the server text or the credentials", async () => {
