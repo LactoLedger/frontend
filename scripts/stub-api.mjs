@@ -79,16 +79,16 @@ const authorized = (req) => req.headers.authorization === `Bearer ${TOKEN}`
 const AGG_DEMO = { username: 'demo-aggregator', password: 'demo-password' }
 const AGG_TOKEN = 'stub-aggregator-token'
 const AGG_CENTERS = [
-  { collectionCenterId: 'stub-agg-center-1', name: 'Ambewela Collection Center', region: 'Central', totalVolumeLiters: '1250.50', averageFatPercent: '4.20', averageSnfPercent: '8.50', earnedAmount: '62525.00', paidAmount: '40000.00', reversedAmount: '0.00' },
-  { collectionCenterId: 'stub-agg-center-2', name: 'Kandy Hills', region: 'Central', totalVolumeLiters: '980.25', averageFatPercent: '4.00', averageSnfPercent: '8.40', earnedAmount: '49012.50', paidAmount: '30000.00', reversedAmount: '1500.00' },
-  { collectionCenterId: 'stub-agg-center-3', name: 'Matale Dairy Point', region: 'Central', totalVolumeLiters: '410.00', averageFatPercent: '4.50', averageSnfPercent: '8.60', earnedAmount: '20500.00', paidAmount: '20500.00', reversedAmount: '0.00' },
-  { collectionCenterId: 'stub-agg-center-4', name: 'Nuwara Eliya Chilling Center', region: 'Central', totalVolumeLiters: '1520.75', averageFatPercent: '3.90', averageSnfPercent: '8.30', earnedAmount: '76037.50', paidAmount: '50000.00', reversedAmount: '250.50' },
-  { collectionCenterId: 'stub-agg-center-5', name: 'Quiet Valley Center', region: 'Uva', totalVolumeLiters: '0.00', averageFatPercent: null, averageSnfPercent: null, earnedAmount: '0.00', paidAmount: '0.00', reversedAmount: '0.00' },
+  { collectionCenterId: 'stub-agg-center-1', name: 'Ambewela Collection Center', region: 'Central', totalVolumeLiters: 1250.5, averageFatPercent: 4.2, averageSnfPercent: 8.5, earnedAmount: 62525, paidAmount: 40000, reversedAmount: 0 },
+  { collectionCenterId: 'stub-agg-center-2', name: 'Kandy Hills', region: 'Central', totalVolumeLiters: 980.25, averageFatPercent: 4, averageSnfPercent: 8.4, earnedAmount: 49012.5, paidAmount: 30000, reversedAmount: 1500 },
+  { collectionCenterId: 'stub-agg-center-3', name: 'Matale Dairy Point', region: 'Central', totalVolumeLiters: 410, averageFatPercent: 4.5, averageSnfPercent: 8.6, earnedAmount: 20500, paidAmount: 20500, reversedAmount: 0 },
+  { collectionCenterId: 'stub-agg-center-4', name: 'Nuwara Eliya Chilling Center', region: 'Central', totalVolumeLiters: 1520.75, averageFatPercent: 3.9, averageSnfPercent: 8.3, earnedAmount: 76037.5, paidAmount: 50000, reversedAmount: 250.5 },
+  { collectionCenterId: 'stub-agg-center-5', name: 'Quiet Valley Center', region: 'Uva', totalVolumeLiters: 0, averageFatPercent: null, averageSnfPercent: null, earnedAmount: 0, paidAmount: 0, reversedAmount: 0 },
 ]
 const AGG_TOTALS = {
-  volume: { totalVolumeLiters: '4161.50' },
-  quality: { averageFatPercent: '4.15', averageSnfPercent: '8.45' },
-  payouts: { earnedAmount: '208075.00', paidAmount: '140500.00', reversedAmount: '1750.50' },
+  volume: { totalVolumeLiters: 4161.5 },
+  quality: { averageFatPercent: 4.15, averageSnfPercent: 8.45 },
+  payouts: { earnedAmount: 208075, paidAmount: 140500, reversedAmount: 1750.5 },
 }
 const AGG_FIELDS = {
   volume: ['totalVolumeLiters'],
@@ -96,9 +96,9 @@ const AGG_FIELDS = {
   payouts: ['earnedAmount', 'paidAmount', 'reversedAmount'],
 }
 const AGG_ZERO_TOTALS = {
-  volume: { totalVolumeLiters: '0.00' },
+  volume: { totalVolumeLiters: 0 },
   quality: { averageFatPercent: null, averageSnfPercent: null },
-  payouts: { earnedAmount: '0.00', paidAmount: '0.00', reversedAmount: '0.00' },
+  payouts: { earnedAmount: 0, paidAmount: 0, reversedAmount: 0 },
 }
 
 function aggDay(text) {
