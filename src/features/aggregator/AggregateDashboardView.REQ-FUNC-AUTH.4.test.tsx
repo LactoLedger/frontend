@@ -348,4 +348,26 @@ describe("Aggregator dashboard (REQ-FUNC-AUTH.4)", () => {
     expect(names.sort()).toEqual(["Next", "Previous", "Sign out"]);
     expect(main.querySelectorAll("tr[onclick], td[onclick], li[onclick]")).toHaveLength(0);
   });
+
+  it("an error over an earlier report says the previous figures are shown; without a report it does not", async () => {
+    db.failNextAggregate = 500;
+    seedAggregatorSession();
+    renderApp("/aggregator/dashboard");
+    await screen.findByText(/Could not load the network overview/);
+    expect(screen.queryByText("Showing the previous figures.")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await screen.findByRole("table");
+    expect(screen.queryByText("Showing the previous figures.")).not.toBeInTheDocument();
+
+    db.failNextAggregate = 500;
+    await userEvent.selectOptions(screen.getByLabelText("Period"), "last-month");
+    expect(await screen.findByText("Showing the previous figures.")).toBeInTheDocument();
+    expect(screen.getAllByRole("rowheader", { name: "Kandy Hills" })).toHaveLength(2);
+  });
+
+  it("the table caption is singular for one Collection Center", async () => {
+    server.use(...reportHandlers(() => ({ total: 1, totalPages: 1, volumeTotal: 10, centers: [ONE] })));
+    await openDashboard();
+    expect(within(screen.getByRole("table")).getByText("1 Collection Center")).toBeInTheDocument();
+  });
 });
