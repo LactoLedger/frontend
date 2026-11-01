@@ -117,8 +117,18 @@ All calls live in `src/api/disbursementsApi.ts`: the three SRS-defined calls and
 - **One page, three calls.** The three calls use the same `page` and `limit`. The backend sorts every route by name then id, so the rows of the three responses line up; the dashboard joins them by `collectionCenterId` with no arithmetic. Totals and overall averages cover ALL Collection Centers, only `centers[]` is paged.
 - **Decimals shown exactly as received.** No K/M abbreviation, no rounding, no currency symbol (consistent with open question #20), no sums or differences (earned, paid and reversed are never netted). Averages may be `null` (no Intakes) and are shown as "no data", never as 0.
 - **Ids never shown.** `collectionCenterId` is only a React key and the join key.
-- **Wire format of decimals is unconfirmed.** The types accept a number or a string. The mocks send strings with two decimals ("0.00"); a real backend that sends JSON numbers drops trailing zeros (see P7).
+- **Decimals arrive as JSON numbers** (confirmed by the backend's real responses): 43.50 arrives as 43.5, 0.00 as 0, 4.00 as 4. They are shown padded to two places by TEXT operations only (`src/features/aggregator/decimalText.ts`: no `Number()`, no rounding, no `toFixed`, no `Intl`). The types still accept a string. The mocks and the stub API send JSON numbers too.
 - **Mocks.** The totals in `src/mocks/aggregateMocks.ts` are written by hand (the mock never sums); a test checks them against the rows with exact decimals. A request with `from` before 2020-01-01 returns all zeros and null averages (empty state). `db.dropNextResponse` and `db.failNextAggregate` inject failures. Only one of `from`/`to` given: the mock fills the other with the current UTC month boundary (the backend behaviour is not specified here).
+
+### Aggregator dashboard UI decisions (REQ-FUNC-AUTH.4)
+
+- **Period presets** (`periodPresets.ts`, UTC calendar days): "This month" sends NO `from`/`to` (the backend default); "Last month" and "Last 3 months (including this month)" send `from` and `to` as `yyyy-MM-dd`. No custom range. The resolved period shown on screen is the one in the RESPONSE (`data.period`), written with a fixed month-name array (no `Intl`).
+- **Same `page` and `limit` on all three calls**, default page size 20 (page sizes 20, 50 and 100, all within the backend's 1 to 100). The page resets to 1 when the period or the page size changes.
+- **Join by id.** The three answers are joined by `collectionCenterId` in the volume order. If the ids, their order or `total`/`page`/`limit` differ, nothing is shown mixed: the view says "The figures could not be matched. Please try again."
+- **No region grouping.** Region is a plain column. Grouping by region would need client sums, which the client never does; it would need a backend endpoint.
+- **No K/M abbreviations and no currency symbol** (open question #20). Averages that are `null` show an en dash with the hidden text "No Intakes in this period".
+- **The client never adds, averages, compares or sorts.** The only value-to-number conversion is `barScale.ts` (bar widths, never rendered as text). The "no milk recorded" message is decided from the response's whole-period `totalVolumeLiters` through `scaleBars`, not from the current page's rows only.
+- **Read-only UI.** The only controls on the page are the Period select, the Pagination buttons and Per page select, and "Try again" in the error state (the shell adds Sign out). No form, text input, link, row click, export or refresh.
 
 ## Open contract questions
 
