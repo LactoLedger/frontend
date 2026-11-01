@@ -26,7 +26,7 @@ describe("RequirePortalSession (UX guard; REQ-FUNC-PORTAL.10)", () => {
   it("a portal session opens the portal routes and /portal redirects to the dashboard", async () => {
     seedPortalSession();
     renderApp("/portal");
-    await screen.findByRole("heading", { name: "Dashboard" });
+    await screen.findByRole("heading", { name: "Your dashboard" });
     expect(currentLocation()).toBe("/portal/dashboard");
   });
 });
