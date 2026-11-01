@@ -111,3 +111,13 @@ Farmer Portal data (receipts, Inquiries and replies) is never stored on the devi
 Proved in real Chromium (project `portal`, MSW mocks): the portal token exists only in memory (after sign-in nothing containing it is in localStorage, sessionStorage, cookies or any IndexedDB database; a reload signs out); every portal request carries the portal token and no request carries a Farmer or Collection Center id; the portal console output never contains a token, a mobile number or other demo values (the automatic console check, with the Farmer demo values added to the sensitive list); a Staff session cannot open a portal route and a portal session cannot open a Staff route.
 
 Not proved: a real XSS review of the code, a real Content-Security-Policy run (the e2e runs the dev server, whose headers are not the production headers), anything against the real backend (no Farmer can log in yet, TBD-20), and the behaviour of a real phone browser.
+
+## 11. Aggregator Management token storage
+
+The Aggregator Management JWT is kept in memory only (`src/auth/aggregatorSession.ts`, a module-level store), like the Farmer Portal token (section 9). It is cleared on sign-out, on expiry (the timer at the server's `expiresAt`, never a hardcoded lifetime, TBD-06), on a 401 and on any page reload. No localStorage, sessionStorage, IndexedDB or cookie is used.
+
+- **Separate session, no fall-back.** `aggregatorRequest` (`src/api/aggregatorApi.ts`) takes the token from the aggregator session only. With no aggregator token it sends nothing and rejects with a 401; it never uses the Staff or portal token. A 401 ends the aggregator session only. The provider never reads or writes the Staff `AuthProvider`, `tokenStore` or the portal session.
+- **Cost.** A reload needs a new sign-in. Accepted: the figures are business-sensitive and nothing should remain on a shared device.
+- **UX-only role checks.** `isAggregatorRole` and `RequireAggregatorSession` only choose which screen to show; a response with any other role is rejected at login and nothing is kept. The backend enforces authorization on every request (an Aggregator token gets 403 on every non-aggregate route).
+- **No caching.** The Service Worker registers no runtime route and the precache holds static assets only, so `/api/v1/aggregate/*` is never served from a cache (`src/sw.REQ-FUNC-AUTH.4.test.ts`).
+- **Read-only.** The aggregator API module exports three GET functions; a discipline test fails on any other HTTP method.
