@@ -21,18 +21,18 @@ One row per endpoint the frontend calls. Later stages append rows. "Implemented"
 | `GET /api/v1/collection-centers`, `GET /api/v1/collection-centers/:id` | SRS §4.3.4 | yes (own center only) | Stage 1, Stage 4 |
 | `GET /api/v1/collection-centers/:id/staff` | SRS §4.3.4 | yes (own center only) | Stage 4 (Staff/Admin list) |
 | `POST /api/v1/collection-centers/:id/staff` | SRS §4.3.4 | yes (Admin only, own center only) | Stage 4 (Create Staff/Admin account) |
-| `PUT /api/v1/inquiries/:id/reply` | SRS §4.3.4 (body `{ replyText }`; 404 for an unknown id is assumed) | **no** (mocked) | Stage 4 (Inquiry reply, Admin only) |
-| `GET /api/v1/inquiries?page&limit` | **ASSUMED, not in the SRS**; the query service `InquiryQueryService.list` exists, the controller is not built | **no** (mocked) | Stage 4 (Inquiry inbox) |
+| `PUT /api/v1/inquiries/:id/reply` | SRS §4.3.4 (body `{ replyText }`; 404 for an unknown id is assumed) | yes (mocked here) | Stage 4 (Inquiry reply, Admin only) |
+| `GET /api/v1/inquiries?page&limit` | SRS §4.3.4 (InquiryController `GET /api/v1/inquiries`) | yes (mocked here) | Stage 4 (Inquiry inbox) |
 | `POST /api/v1/disbursements` | SRS §4.3.4 (body `{ farmerId, method, amount, date, frequencyContext }`) | **no** (mocked) | Stage 5 (New Disbursement, Admin only) |
 | `POST /api/v1/disbursements`, `POST /api/v1/disbursements/:id/reversal`, request header `Idempotency-Key: <UUID v4>` | **PROPOSED extension of ADR-0007, not in the SRS** | **no** | Stage 5 |
 | `PUT /api/v1/disbursements/:id/proof-of-payment` (multipart, field `proofFile`) | SRS §4.3.4 | **no** (mocked) | Stage 5 (Proof of Payment, Admin only) |
 | `POST /api/v1/disbursements/:id/reversal` (multipart, fields `justificationFile`, `reason`) | SRS §4.3.4 | **no** (mocked) | Stage 5 (Reversal, Admin only) |
 | `GET /api/v1/disbursements?page&limit&status&farmerId` | **ASSUMED, not in the SRS** | **no** (mocked) | Stage 5 (list) |
 | `POST /api/v1/auth/portal/login` (body `{ mobileNumber, password }`) | SRS REQ-FUNC-AUTH.2, ADR-0004 F2 to F4 | yes (mocked: no code sets portal credentials, TBD-20) | Farmer Portal login |
-| `GET /api/v1/portal/receipts?page&limit` | SRS §4.3.4 | yes | Farmer Portal Receipts (Prompt 2 on); client function `listReceipts` |
+| `GET /api/v1/portal/receipts?page&limit` | SRS §4.3.4 | yes (mocked here because no Farmer can log in, TBD-20) | Farmer Portal Receipts (`features/portal/receipts`) |
 | `GET /api/v1/portal/dashboard` (the client sends NO query parameters: not `months`, `farmerId` or `collectionCenterId`) | SRS §4.3.4 (TBD-35) | yes (mocked here because no Farmer can log in yet, TBD-20) | Farmer Portal Dashboard (`getDashboard`, `features/portal/dashboard`) |
-| `GET /api/v1/portal/inquiries?page&limit` | SRS §4.3.4 | yes | Farmer Portal Inquiries; client function `listPortalInquiries` |
-| `POST /api/v1/inquiries` (body only `{ inquiryText }`) | SRS §4.3.4 | yes | Farmer Portal Inquiry form; client function `submitInquiry` |
+| `GET /api/v1/portal/inquiries?page&limit` | SRS §4.3.4 | yes (mocked here, TBD-20) | Farmer Portal Inquiries list (`features/portal/inquiries`) |
+| `POST /api/v1/inquiries` (body only `{ inquiryText }`) | SRS §4.3.4 | yes (mocked here, TBD-20; no duplicate protection, TBD-36) | Farmer Portal Inquiry form (`InquiryForm`) |
 | `GET /api/v1/disbursements/:id` | **ASSUMED, not in the SRS** | **no** (mocked) | Stage 5 (detail, reload after an unknown outcome) |
 | `POST /api/v1/disbursements/:id/flag` (body `{ reason }`) | **ASSUMED, not in the SRS** | **no** (mocked) | Stage 5 (Flag, Admin only) |
 | `GET /api/v1/farmers/:farmerId/ledger` (`{ farmerId, balance }`) | **ASSUMED, not in the SRS** | **no** (mocked) | Stage 5 (balance display only) |
