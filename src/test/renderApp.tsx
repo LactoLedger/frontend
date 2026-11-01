@@ -27,9 +27,9 @@ export async function seedSession(
 }
 
 // In-memory portal session (decision D1): nothing is written to any storage.
-export function seedPortalSession(expiresInMs = 60 * 60 * 1000) {
+export function seedPortalSession(expiresInMs = 60 * 60 * 1000, token = 'mock-farmer-token-1') {
   setPortalSession({
-    token: 'mock-farmer-token-1',
+    token,
     expiresAt: new Date(Date.now() + expiresInMs).toISOString(),
   })
 }
