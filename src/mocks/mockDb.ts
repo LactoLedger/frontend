@@ -216,6 +216,8 @@ export const db: {
   createdCount: number;
   /** Tests/dev: the NEXT create (Disbursement or Reversal) is saved, then the connection drops. */
   dropNextResponse: boolean;
+  /** Tests/dev: the NEXT valid aggregate GET answers with this status (e.g. 500), then it resets. */
+  failNextAggregate: number | null;
 } = {
   farmers: [],
   staff: [],
@@ -226,6 +228,7 @@ export const db: {
   idempotency: new Map(),
   createdCount: 0,
   dropNextResponse: false,
+  failNextAggregate: null,
 };
 
 export function resetMockDb(): void {
@@ -238,6 +241,7 @@ export function resetMockDb(): void {
   db.idempotency = new Map();
   db.createdCount = 0;
   db.dropNextResponse = false;
+  db.failNextAggregate = null;
 }
 
 resetMockDb();
