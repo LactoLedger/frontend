@@ -56,3 +56,13 @@ One page, all five stages. Each row says what the frontend ASSUMES, the file tha
 | G3 | Who recorded a queued Intake | A queued Intake carries no staff identity. The backend sees the identity of whoever signs in to send it | `src/features/intake/queue/queueTypes.ts` | **Attribution question for the owner:** is "recorded by whoever sends it" acceptable, or must the queue remember who was signed in when it was recorded (and the API accept that)? Changing it is out of scope for Stage 6 |
 | G4 | `X-Recorded-At` in grace mode | A queued Intake keeps its entry time: the header is built from the `recordedAt` stored when the Intake was saved, never from the send time. Entering an Intake in grace mode and sending it hours later after a new login therefore still reports the original time (see row 2, TBD-25 tolerance) | `src/features/intake/intakeSubmitter.ts`, `src/features/intake/queue/sendIntake.ts` | The backend tolerance for old `X-Recorded-At` values must be at least the grace window plus the offline time (TBD-25) |
 | G5 | 401 while limited | A 401 that slips through does not end the session. It only enables "Sign in to send", so the Farmer cache is not discarded before the user chose to sign in again | `src/auth/AuthProvider.tsx` | None |
+
+## D. Farmer Portal (Prompt 1)
+
+| # | Item | Assumed / decided | Where | Owner decision needed |
+|---|---|---|---|---|
+| P1 | Identical 401 on portal login (D2) | By design (ADR-0004 F4/F6, anti-enumeration) the backend gives the same 401 for an unknown number, a wrong password, a FEATURE_PHONE Farmer and a SMARTPHONE Farmer without portal credentials. The client shows ONE combined message ("We could not sign you in. ... please contact your Collection Center."). The original "not smartphone-enabled" Gherkin message cannot be met without weakening anti-enumeration | `src/pages/portal/PortalLoginPage.tsx` | None, unless the owner wants to relax anti-enumeration (not recommended) |
+| P2 | No credential issuance (TBD-20) | No code sets `portal_credentials_hash`, so no real Farmer can sign in. Mocks (`src/mocks/handlers.ts`) are the only way to see the Farmer Portal screens | `src/mocks/handlers.ts` | Decide who issues Farmer Portal credentials (Component 2) |
+| P3 | No lockout (TBD-19) | The UI does not claim any lockout or attempt limit | none | Decide on brute-force protection |
+| P4 | Mobile number format (TBD-27) | The client only mirrors the backend rule (no whitespace, 1 to 20 characters); no Sri Lankan format check | `src/auth/portalLoginValidation.ts` | Decide the stored format |
+| P5 | Token lifetime (TBD-06) | Never hardcoded; the session ends at the `expiresAt` the server returns | `src/auth/PortalAuthProvider.tsx` | Confirm the lifetime |
