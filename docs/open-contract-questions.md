@@ -66,3 +66,8 @@ One page, all five stages. Each row says what the frontend ASSUMES, the file tha
 | P3 | No lockout (TBD-19) | The UI does not claim any lockout or attempt limit | none | Decide on brute-force protection |
 | P4 | Mobile number format (TBD-27) | The client only mirrors the backend rule (no whitespace, 1 to 20 characters); no Sri Lankan format check | `src/auth/portalLoginValidation.ts` | Decide the stored format |
 | P5 | Token lifetime (TBD-06) | Never hardcoded; the session ends at the `expiresAt` the server returns | `src/auth/PortalAuthProvider.tsx` | Confirm the lifetime |
+
+| # | Item | Assumed / decided | Where | Owner decision needed |
+|---|---|---|---|---|
+| P6 | Dashboard assumptions (TBD-35, OPEN) | Months are UTC calendar months, the quality trend is a simple average per Intake (not volume-weighted), "paid" and "reversed" follow the backend definitions (CONFIRMED, DISPUTED, FLAGGED originals; Reversal Disbursements), the window defaults to 6 months and is capped at 24. The client sends NO `months` parameter and shows the footnote "Months are calendar months in UTC." | `src/features/portal/dashboard/*`, `src/mocks/handlers.ts` | Confirm or change each assumption |
+| P7 | Decimal wire format on the dashboard | The backend sends BigDecimal as a JSON NUMBER, so trailing zeros are lost (12.50 arrives as 12.5, 1250.00 as 1250). SRS 4.3.4 says scale 2, so the client pads to two decimals by TEXT only (`toScale2Text`: no rounding, no parsing). If the backend ever sends strings nothing changes. The Farmer-facing currency is still undecided (row 20), so no currency symbol is shown | `src/features/portal/decimalText.ts` | Decide number or string on the wire, and the currency |
