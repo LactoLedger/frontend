@@ -36,6 +36,10 @@ One row per endpoint the frontend calls. Later stages append rows. "Implemented"
 | `GET /api/v1/disbursements/:id` | **ASSUMED, not in the SRS** | **no** (mocked) | Stage 5 (detail, reload after an unknown outcome) |
 | `POST /api/v1/disbursements/:id/flag` (body `{ reason }`) | **ASSUMED, not in the SRS** | **no** (mocked) | Stage 5 (Flag, Admin only) |
 | `GET /api/v1/farmers/:farmerId/ledger` (`{ farmerId, balance }`) | **ASSUMED, not in the SRS** | **no** (mocked) | Stage 5 (balance display only) |
+| `POST /api/v1/auth/aggregator/login` (body exactly `{ username, password }`) | ADR-0016 / SRS §4.3.4 in the backend repo (TBD-38) | yes (built, not committed unless the owner says so); mocked here (`src/mocks/aggregateMocks.ts`) | Aggregator dashboard (login, `AggregatorLoginPage`) |
+| `GET /api/v1/aggregate/volume?from&to&page&limit` | ADR-0016 / SRS §4.3.4 in the backend repo (TBD-38) | yes (built, not committed unless the owner says so); mocked here | Aggregator dashboard (`getVolume`) |
+| `GET /api/v1/aggregate/quality?from&to&page&limit` | ADR-0016 / SRS §4.3.4 in the backend repo (TBD-38) | yes (built, not committed unless the owner says so); mocked here | Aggregator dashboard (`getQuality`) |
+| `GET /api/v1/aggregate/payouts?from&to&page&limit` | ADR-0016 / SRS §4.3.4 in the backend repo (TBD-38) | yes (built, not committed unless the owner says so); mocked here | Aggregator dashboard (`getPayouts`) |
 
 ## Decisions for Stage 3 (decided by the project owner; server side PROPOSED)
 
@@ -104,6 +108,17 @@ All calls live in `src/api/disbursementsApi.ts`: the three SRS-defined calls and
 - **Idempotency (PROPOSED extension of ADR-0007, backend NOT implemented).** `Idempotency-Key` (UUID v4, `generateIdempotencyKey`) on `POST /api/v1/disbursements` and `POST /api/v1/disbursements/:id/reversal`. One key per intent: generated on the first submit attempt, REUSED only for a retry after an unknown outcome with identical values, regenerated after any definitive result (success or 4xx) or when any field changes. Server behaviour the client relies on: the same key and body returns the original record (200); the same key with a different body returns 409; a missing key returns 400. The backend must ALSO make a second Reversal for the same original impossible (a unique `reversal_of_disbursement_id`), otherwise two Reversals would double-credit the Ledger.
 - **Proof of Payment files are financial data (PDPA.1/.4).** Never persisted client-side (no IndexedDB, localStorage or cache), never logged, the preview is an object URL revoked on replace and unmount, file names are never logged or put in URLs.
 - **Mocks.** `GET /farmers/:id/ledger` returns a fixed constant. The mock NEVER computes or compares a balance: amount `999999` triggers the 409, amount `888888` saves the record and then drops the connection (retry with the same key returns it), and `db.dropNextResponse` does the same for the next create or Reversal in tests. A second Reversal for the same original returns 400. Multipart in tests: under Vitest's jsdom, `File`, `Blob` and `FormData` are replaced by Node's classes in `src/test/setup.ts` (jsdom's File arrives empty in undici's `fetch`, and undici's multipart parser rejects it); see the comment there.
+
+## Aggregator assumptions (REQ-FUNC-AUTH.4, TBD-38 OPEN)
+
+- **In-memory session.** The Aggregator token lives in `src/auth/aggregatorSession.ts` only: no localStorage, sessionStorage, IndexedDB or cookie. A page reload needs a new sign-in. It is separate from the Staff `tokenStore` and the portal session, with no fall-back between them.
+- **Routes not in SRS §4.1.** `/aggregator/login` and the `/aggregator` redirect to `/aggregator/dashboard` are not listed in the SRS §4.1 route table (only `/aggregator/dashboard` is); they were added like `/portal`.
+- **Query parameters.** Only `from`, `to` (ISO `yyyy-MM-dd`, UTC days, inclusive), `page` and `limit`. The backend answers 400 to any other or repeated parameter, so the client builds the query from those four values only and never sends `farmerId` or `collectionCenterId`. With no `from`/`to` the backend uses the current UTC month.
+- **One page, three calls.** The three calls use the same `page` and `limit`. The backend sorts every route by name then id, so the rows of the three responses line up; the dashboard joins them by `collectionCenterId` with no arithmetic. Totals and overall averages cover ALL Collection Centers, only `centers[]` is paged.
+- **Decimals shown exactly as received.** No K/M abbreviation, no rounding, no currency symbol (consistent with open question #20), no sums or differences (earned, paid and reversed are never netted). Averages may be `null` (no Intakes) and are shown as "no data", never as 0.
+- **Ids never shown.** `collectionCenterId` is only a React key and the join key.
+- **Wire format of decimals is unconfirmed.** The types accept a number or a string. The mocks send strings with two decimals ("0.00"); a real backend that sends JSON numbers drops trailing zeros (see P7).
+- **Mocks.** The totals in `src/mocks/aggregateMocks.ts` are written by hand (the mock never sums); a test checks them against the rows with exact decimals. A request with `from` before 2020-01-01 returns all zeros and null averages (empty state). `db.dropNextResponse` and `db.failNextAggregate` inject failures. Only one of `from`/`to` given: the mock fills the other with the current UTC month boundary (the backend behaviour is not specified here).
 
 ## Open contract questions
 
