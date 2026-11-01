@@ -7,7 +7,7 @@ import { farmerCache } from "../features/farmers/farmerCache";
 import { axeViolations } from "./axe";
 import { http, HttpResponse } from "msw";
 import { server } from "../mocks/server";
-import { renderApp, seedPortalSession, seedSession } from "./renderApp";
+import { renderApp, seedAggregatorSession, seedPortalSession, seedSession } from "./renderApp";
 
 // Automated checks with axe-core for common accessibility problems on every Staff view (REQ-NF-USAB).
 // TBD-12 is OPEN: these tests claim NO WCAG level. Colour contrast is not checked here (jsdom has no
@@ -161,6 +161,19 @@ describe("accessibility checks (axe-core) on each Staff view", () => {
     renderApp("/portal/inquiries");
     await user.click(await screen.findByRole("button", { name: "Send Inquiry" }));
     await screen.findByText("Write your question first.");
+    await expectNoViolations();
+  });
+
+  it("Aggregator login", async () => {
+    renderApp("/aggregator/login");
+    await screen.findByRole("heading", { level: 1 });
+    await expectNoViolations();
+  });
+
+  it("Aggregator shell", async () => {
+    seedAggregatorSession();
+    renderApp("/aggregator/dashboard");
+    await screen.findByRole("heading", { name: "Network overview" });
     await expectNoViolations();
   });
 
