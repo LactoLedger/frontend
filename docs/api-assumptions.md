@@ -30,7 +30,7 @@ One row per endpoint the frontend calls. Later stages append rows. "Implemented"
 | `GET /api/v1/disbursements?page&limit&status&farmerId` | **ASSUMED, not in the SRS** | **no** (mocked) | Stage 5 (list) |
 | `POST /api/v1/auth/portal/login` (body `{ mobileNumber, password }`) | SRS REQ-FUNC-AUTH.2, ADR-0004 F2 to F4 | yes (mocked: no code sets portal credentials, TBD-20) | Farmer Portal login |
 | `GET /api/v1/portal/receipts?page&limit` | SRS §4.3.4 | yes | Farmer Portal Receipts (Prompt 2 on); client function `listReceipts` |
-| `GET /api/v1/portal/dashboard?months` | SRS §4.3.4 (TBD-35) | yes | Farmer Portal Dashboard; client function `getDashboard` |
+| `GET /api/v1/portal/dashboard` (the client sends NO query parameters: not `months`, `farmerId` or `collectionCenterId`) | SRS §4.3.4 (TBD-35) | yes (mocked here because no Farmer can log in yet, TBD-20) | Farmer Portal Dashboard (`getDashboard`, `features/portal/dashboard`) |
 | `GET /api/v1/portal/inquiries?page&limit` | SRS §4.3.4 | yes | Farmer Portal Inquiries; client function `listPortalInquiries` |
 | `POST /api/v1/inquiries` (body only `{ inquiryText }`) | SRS §4.3.4 | yes | Farmer Portal Inquiry form; client function `submitInquiry` |
 | `GET /api/v1/disbursements/:id` | **ASSUMED, not in the SRS** | **no** (mocked) | Stage 5 (detail, reload after an unknown outcome) |
