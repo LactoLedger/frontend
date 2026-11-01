@@ -2,6 +2,7 @@
 // Why: no real Staff/Admin account can log in yet (ADR-0004 risk, TBD-18), so mocks are the only way to see the screens.
 // Mocks never compute pricing: every nf, snf and payoutAmount is a fixed fake.
 import { http, HttpResponse } from "msw";
+import { AGGREGATOR_TOKEN, createAggregateHandlers } from "./aggregateMocks";
 import { db, MOCK_CENTER, registrationComplete, seedFarmers } from "./mockDb";
 import type { MockDisbursement, MockFarmer, MockStaff } from "./mockDb";
 
@@ -106,6 +107,13 @@ export function portalGuard(request: Request): PortalCaller | Response {
 }
 
 
+// Guard for the aggregate routes: 401 no/unknown token; 403 any known Staff, Admin or Farmer mock token.
+function aggregatorGuard(request: Request): Response | null {
+  const header = request.headers.get("Authorization");
+  if (header === `Bearer ${AGGREGATOR_TOKEN}`) return null;
+  return callerOf(request) || portalCallerOf(request) ? forbidden() : unauthorized();
+}
+
 const notFound = () => fail(404, "Resource not found");
 const invalid = () => fail(400, "Invalid request");
 
@@ -202,6 +210,8 @@ const fileSignature = (part: FormDataEntryValue | null | undefined) =>
   part && typeof part !== "string" ? `${part.size}:${part.type}` : null;
 
 export const handlers = [
+  ...createAggregateHandlers(aggregatorGuard),
+
   http.post("*/api/v1/auth/staff/login", async ({ request }) => {
     const body = (await request.json()) as { username?: string; password?: string };
     const matches = (pair: { username: string; password: string }) =>
