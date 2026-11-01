@@ -9,7 +9,8 @@ import { db } from "./mockDb";
 export const DEMO_AGGREGATOR = { username: "demo-aggregator", password: "demo-password" };
 export const AGGREGATOR_TOKEN = "mock-aggregator-token";
 const AGGREGATOR_LOGIN_FAILURE = "Invalid credentials";
-const SESSION_MS = 10 * 60 * 1000;
+// Same rule as handlers.ts (MOCK_SESSION_MS): VITE_MOCK_SESSION_SECONDS shortens the fake session (dev and e2e only).
+export const AGGREGATOR_SESSION_MS = (Number(import.meta.env.VITE_MOCK_SESSION_SECONDS) || 10 * 60) * 1000;
 
 interface FixtureCenter {
   collectionCenterId: string;
@@ -207,7 +208,7 @@ export function createAggregateHandlers(guard: (request: Request) => Response | 
         data: {
           token: AGGREGATOR_TOKEN,
           tokenType: "Bearer",
-          expiresAt: new Date(Date.now() + SESSION_MS).toISOString(),
+          expiresAt: new Date(Date.now() + AGGREGATOR_SESSION_MS).toISOString(),
           role: "AGGREGATOR_MANAGEMENT",
         },
         error: null,
