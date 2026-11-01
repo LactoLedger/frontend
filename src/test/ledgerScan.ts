@@ -25,8 +25,10 @@ export function stripNoise(code: string): string {
     .replace(/'(?:\\.|[^'\\\n])*'/g, "''");
 }
 
-const NAME = String.raw`\w*(?:amount|balance)\w*`;
-const FORBIDDEN: [string, RegExp][] = [
+// `names` is the alternation of words that mark a value as money or a measure.
+function forbidden(names: string): [string, RegExp][] {
+  const NAME = String.raw`\w*(?:${names})\w*`;
+  return [
   ["parseFloat/parseInt", /\b(?:parseFloat|parseInt)\b/],
   ["Number.parseFloat/Number.parseInt", /\bNumber\.parse(?:Float|Int)\b/],
   ["Number() or unary plus applied to an amount or balance", new RegExp(String.raw`\bNumber\(\s*[^)]*${NAME}|(?<![\w)\]])\+\s*${NAME}`, "i")],
@@ -39,8 +41,12 @@ const FORBIDDEN: [string, RegExp][] = [
   ["rounding or formatting an amount or balance", new RegExp(String.raw`${NAME}\)?\s*\.\s*(?:toFixed|toPrecision|toLocaleString)\b|Intl\.NumberFormat`, "i")],
   ["compareDecimal on a balance", /compareDecimal\([^)]*balance/i],
 ];
+}
 
-export function findViolations(code: string): string[] {
+const FORBIDDEN = forbidden("amount|balance");
+
+// Default: amounts and balances. Pass another alternation (e.g. "amount|balance|volume|fat|snf") to widen it.
+export function findViolations(code: string, names?: string): string[] {
   const clean = stripNoise(code);
-  return FORBIDDEN.filter(([, pattern]) => pattern.test(clean)).map(([label]) => label);
+  return (names === undefined ? FORBIDDEN : forbidden(names)).filter(([, pattern]) => pattern.test(clean)).map(([label]) => label);
 }
