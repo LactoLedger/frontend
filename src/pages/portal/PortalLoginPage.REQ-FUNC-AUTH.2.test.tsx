@@ -41,14 +41,14 @@ describe("Farmer Portal login page (REQ-FUNC-AUTH.2)", () => {
     );
     renderApp("/portal/login");
     await signIn("  0771000001 ", "demo-password");
-    await screen.findByRole("heading", { name: "Dashboard" });
+    await screen.findByRole("heading", { name: "Your dashboard" });
     expect(body).toEqual({ mobileNumber: "0771000001", password: "demo-password" });
   });
 
   it("successful login lands on /portal/dashboard inside the shell", async () => {
     renderApp("/portal/login");
     await signIn("0771000001", "demo-password");
-    await screen.findByRole("heading", { name: "Dashboard" });
+    await screen.findByRole("heading", { name: "Your dashboard" });
     expect(currentLocation()).toBe("/portal/dashboard");
     expect(screen.getByRole("navigation", { name: "Main" })).toBeInTheDocument();
   });
