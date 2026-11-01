@@ -177,6 +177,47 @@ describe("accessibility checks (axe-core) on each Staff view", () => {
     await expectNoViolations();
   });
 
+  it("Aggregator dashboard, loaded", async () => {
+    seedAggregatorSession();
+    renderApp("/aggregator/dashboard");
+    await screen.findByRole("table");
+    await expectNoViolations();
+  });
+
+  it("Aggregator dashboard, empty period", async () => {
+    server.use(
+      ...["volume", "quality", "payouts"].map((kind) =>
+        http.get(`*/api/v1/aggregate/${kind}`, () =>
+          HttpResponse.json({
+            success: true,
+            data: {
+              period: { from: "2026-11-01", to: "2026-11-30" },
+              ...(kind === "volume" ? { totalVolumeLiters: 0 } : {}),
+              ...(kind === "quality" ? { averageFatPercent: null, averageSnfPercent: null } : {}),
+              ...(kind === "payouts" ? { earnedAmount: 0, paidAmount: 0, reversedAmount: 0 } : {}),
+              centers: [
+                {
+                  collectionCenterId: "empty-1",
+                  name: "Quiet Center",
+                  region: "Uva",
+                  ...(kind === "volume" ? { totalVolumeLiters: 0 } : {}),
+                  ...(kind === "quality" ? { averageFatPercent: null, averageSnfPercent: null } : {}),
+                  ...(kind === "payouts" ? { earnedAmount: 0, paidAmount: 0, reversedAmount: 0 } : {}),
+                },
+              ],
+            },
+            error: null,
+            meta: { total: 1, page: 1, limit: 20, totalPages: 1 },
+          }),
+        ),
+      ),
+    );
+    seedAggregatorSession();
+    renderApp("/aggregator/dashboard");
+    await screen.findByText("No milk was recorded in this period.");
+    await expectNoViolations();
+  });
+
   it("/403", async () => {
     renderApp("/403");
     await screen.findByRole("heading", { name: "Access denied" });
