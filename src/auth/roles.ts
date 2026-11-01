@@ -4,3 +4,8 @@ import type { StaffRole } from '../api/types'
 export function isStaffRole(role: string | null | undefined): role is StaffRole {
   return role === 'COLLECTION_CENTER_STAFF' || role === 'COLLECTION_CENTER_ADMIN'
 }
+
+// UX only. The backend enforces that portal routes accept the Farmer role alone.
+export function isFarmerRole(role: string | null | undefined): role is 'FARMER' {
+  return role === 'FARMER'
+}
