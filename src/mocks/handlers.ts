@@ -56,6 +56,30 @@ const DEMO_PORTAL_FARMERS: DemoPortalFarmer[] = [
   { mobileNumber: "0771000003", password: null, token: "mock-farmer-token-3" }, // FEATURE_PHONE
 ];
 
+// Fixed fake dashboard data (the mock never computes anything). JSON NUMBERS, like the real backend:
+// 12.50 arrives as 12.5 and 1250.00 as 1250, so the client has to pad to two decimals.
+const DASHBOARD_MONTHS = ["2026-06", "2026-07", "2026-08", "2026-09", "2026-10", "2026-11"];
+const row = <T,>(make: (month: string, index: number) => T) => DASHBOARD_MONTHS.map(make);
+const DASHBOARD_WITH_HISTORY = {
+  volumeTrend: row((month, i) => ({ month, totalVolumeLiters: [412.5, 380, 0, 455.75, 1250, 398][i] })),
+  qualityTrend: row((month, i) => ({
+    month,
+    averageFatPercent: [4.2, 4.1, null, 4.35, 4, 4.3][i],
+    averageSnfPercent: [8.5, 8.4, null, 8.6, 8.45, 8.5][i],
+  })),
+  earningsTrend: row((month, i) => ({
+    month,
+    earnedAmount: [20625, 19000, 0, 22787.5, 62500, 19900][i],
+    paidAmount: [20000, 18000, 0, 0, 22000, 0][i],
+    reversedAmount: [0, 0, 0, 0, 2000.5, 0][i],
+  })),
+};
+const DASHBOARD_EMPTY = {
+  volumeTrend: row((month) => ({ month, totalVolumeLiters: 0 })),
+  qualityTrend: row((month) => ({ month, averageFatPercent: null, averageSnfPercent: null })),
+  earningsTrend: row((month) => ({ month, earnedAmount: 0, paidAmount: 0, reversedAmount: 0 })),
+};
+
 // ONE body for every portal login failure (ADR-0004 F4): the cause must not be visible.
 const PORTAL_LOGIN_FAILURE = "Invalid mobile number or password";
 
@@ -199,6 +223,15 @@ export const handlers = [
       expiresAt: new Date(Date.now() + MOCK_SESSION_MS).toISOString(),
       role: "FARMER",
     });
+  }),
+
+  // Farmer Portal dashboard. Only mock-farmer-token-1 has history; any other portal token gets zeros.
+  http.get("*/api/v1/portal/dashboard", ({ request }) => {
+    const caller = portalGuard(request);
+    if (caller instanceof Response) return caller;
+    const months = new URL(request.url).searchParams.get("months");
+    if (months !== null && !/^(?:[1-9]|1\d|2[0-4])$/.test(months)) return invalid();
+    return ok(caller.mobileNumber === "0771000001" ? DASHBOARD_WITH_HISTORY : DASHBOARD_EMPTY);
   }),
 
   // ---- Collection Centers and Staff/Admin accounts (SRS §4.3.4, implemented in the backend) ----
