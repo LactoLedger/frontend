@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { getPayouts, getQuality, getVolume } from "../api/aggregatorApi";
 import { setAggregatorSession } from "../auth/aggregatorSession";
 import {
@@ -6,6 +6,7 @@ import {
   AGGREGATE_CENTERS_EARLIER,
   AGGREGATE_TOTALS,
   AGGREGATE_TOTALS_EARLIER,
+  AGGREGATOR_SESSION_MS,
   AGGREGATOR_TOKEN,
 } from "./aggregateMocks";
 import { db } from "./mockDb";
@@ -161,4 +162,26 @@ describe("aggregate mocks (REQ-FUNC-AUTH.4)", () => {
     await expect(getQuality({ page: 1, limit: 20 })).rejects.toMatchObject({ status: 500 });
     await expect(getQuality({ page: 1, limit: 20 })).resolves.toBeDefined();
   });
+
+  it("the mock session length defaults to 10 minutes and honours VITE_MOCK_SESSION_SECONDS", async () => {
+    expect(AGGREGATOR_SESSION_MS).toBe(600_000);
+    const response = await fetch("http://api.test/api/v1/auth/aggregator/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username: "demo-aggregator", password: "demo-password" }),
+    });
+    const { data } = (await response.json()) as { data: { expiresAt: string } };
+    const left = Date.parse(data.expiresAt) - Date.now();
+    expect(left).toBeGreaterThan(590_000);
+    expect(left).toBeLessThanOrEqual(600_000);
+
+    vi.stubEnv("VITE_MOCK_SESSION_SECONDS", "10");
+    vi.resetModules();
+    const short = await import("./aggregateMocks");
+    expect(short.AGGREGATOR_SESSION_MS).toBe(10_000);
+  });
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
 });
