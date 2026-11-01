@@ -103,7 +103,8 @@ npm run verify:all      # npm run verify, then npm run e2e
 `npm run e2e` is NOT part of `npm run verify` because it needs the browser download. Playwright starts its own servers: `scripts/e2e-servers.mjs` (builds the app with an empty `VITE_API_BASE_URL`, starts the stub API on 8081 and `vite preview` on 4173) and `scripts/dev-mock.mjs` (MSW mock mode on 5174). The ports must be free (outside CI an already running server is reused). Failures leave traces and screenshots in `test-results/`.
 
 - Project `sw` (`e2e/sw.spec.ts`; build + preview + stub, real Service Worker): offline reload from the precache and 3 Intakes sent exactly once; lost responses; a real Background Sync event dispatched with the DevTools Protocol while the app is closed; offline grace mode; logout with pending Intakes; the input count for one Intake (printed in the output).
-- Project `ui-audit` (`e2e/ui-audit.spec.ts`; mock mode): every Staff view at 360 x 640 and 768 x 1024: 44 x 44 px targets, no horizontal scrolling, axe-core with colour-contrast enabled. No WCAG level is claimed (TBD-12).
+- Project `portal` (`e2e/portal-walkthrough.spec.ts`; mock mode, browser time zone fixed to Asia/Colombo): the Farmer Portal end to end. Report: `docs/test-reports/portal-walkthrough.md`.
+- Project `ui-audit` (`e2e/ui-audit.spec.ts`; mock mode): every Staff view and every Farmer Portal view at 360 x 640 and 768 x 1024: 44 x 44 px targets, no horizontal scrolling, axe-core with colour-contrast enabled. No WCAG level is claimed (TBD-12).
 - The stub API accepts `POST /__stub/config` (`{ dropFirstResponse, sessionSeconds }`), `GET /__stub/intakes` and `POST /__stub/reset`, so tests need no restart.
 
 ## Stages
@@ -152,7 +153,8 @@ Automated by `npm run e2e` (Chromium, stub API):
 - [x] **Exactly once:** 3 Intakes saved offline then online, also with lost responses: `duplicatesCreated` stays 0 (`sw`).
 - [x] **Logout and the queue:** log out with Intakes pending; the queue is kept and sent after login; the Farmer cache is gone after logout (`sw`).
 - [x] **Expired session with pending Intakes:** offline grace mode keeps recording, then "Sign in to send" sends them once (`sw`).
-- [x] **Touch targets, horizontal scrolling and colour contrast** on every Staff view at phone and tablet size (`ui-audit`).
+- [x] **Touch targets, horizontal scrolling and colour contrast** on every Staff view and every Farmer Portal view at phone and tablet size (`ui-audit`).
+- [x] **Farmer Portal walkthrough** (`portal`, mock mode): login and the one combined failure message, in-memory session, dashboard, receipts with paging and UTC times shown in Asia/Colombo, Inquiry form (one POST, lost response, validation), replies, offline, the no-install note, no Farmer or Collection Center id in any request.
 
 Manual (on a production build: `npm run build && npm run preview`, with `npm run stub:api` for the API where noted):
 
@@ -160,6 +162,11 @@ Manual (on a production build: `npm run build && npm run preview`, with `npm run
 - [ ] **Real Android phone and tablet layout:** targets are comfortable with a thumb and text is readable in sunlight.
 - [ ] **Proof of Payment photo from a phone camera:** "Take a photo" opens the camera, the photo is accepted and previewed, and the upload works against the real backend (check the backend and proxy upload limits first: a normal phone photo is several MB).
 - [ ] **Lighthouse PWA audit** on the preview build (installable, offline, icons). The icons are placeholders until the owner supplies final artwork.
+- [ ] **Farmer Portal on a real Android phone at 360 px:** sign in, dashboard, receipts, send an Inquiry, sign out; a reload signs you out (by design).
+- [ ] **Real Farmer login against the backend** (blocked by TBD-20: nothing sets Farmer Portal credentials yet).
+- [ ] **Receipt and Inquiry times against the real backend's JSON:** check whether timestamps carry a zone. The portal reads a zone-less value as UTC; Staff screens do not (see `docs/open-contract-questions.md`, P8).
+- [ ] **A short trial with a real Farmer of low digital literacy** (wording of the sign-in failure message, the charts, the Inquiry form).
+- [ ] **Decide the install question:** a portal `start_url` is needed before Farmers could install (`docs/open-contract-questions.md`, P12).
 - [ ] **A real backend:** Epic 5 (Intakes and the idempotency contract, ADR-0007) is not built; everything above ran against the stub.
 - [ ] **iOS Safari** (no Background Sync): the `online` event, app start and "Retry sync" send the queue.
 - [ ] Deploy with the recommended headers from `docs/frontend-security-notes.md` as Report-Only first.
