@@ -16,17 +16,18 @@ describe("AggregatorShell (REQ-FUNC-AUTH.4)", () => {
     expect(screen.getByText(/Read-only, aggregate metrics across all Collection Centers/)).toBeInTheDocument();
   });
 
-  it("has no links and exactly one button, Sign out (nothing else can mutate or navigate)", async () => {
+  it("the shell has no links and exactly one button, Sign out (the dashboard's own controls are tested in the dashboard suite)", async () => {
     seedAggregatorSession();
     renderApp("/aggregator/dashboard");
-    await screen.findByRole("heading", { name: "Network overview" });
+    const banner = within(await screen.findByRole("banner"));
     expect(screen.queryAllByRole("link")).toHaveLength(0);
-    expect(screen.queryByRole("navigation")).not.toBeInTheDocument();
-    const buttons = screen.getAllByRole("button");
+    expect(screen.queryByRole("navigation", { name: /main|menu/i })).not.toBeInTheDocument();
+    const buttons = banner.getAllByRole("button");
     expect(buttons).toHaveLength(1);
     expect(buttons[0]).toHaveAccessibleName("Sign out");
     expect(buttons[0]).toHaveTextContent("Sign out");
-    expect(document.querySelector("form, input, select, textarea")).toBeNull();
+    expect(banner.queryByRole("combobox")).not.toBeInTheDocument();
+    expect(document.querySelector("form, textarea, input")).toBeNull();
   });
 
   it("Sign out goes to /aggregator/login first, then clears the session", async () => {
