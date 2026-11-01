@@ -1,4 +1,4 @@
-// Project `ui-audit`: every Staff view at phone and tablet size, in a real layout engine (MSW mock mode).
+// Project `ui-audit`: every Staff view and every Farmer Portal view at phone and tablet size, in a real layout engine (MSW mock mode).
 //   REQ-NF-USAB-4.1: touch targets of at least 44 x 44 CSS px, tablet and phone, no horizontal scrolling.
 //   axe-core with colour-contrast ENABLED. TBD-12 is OPEN: no WCAG level is claimed anywhere.
 import { expect, test } from '@playwright/test'
@@ -29,6 +29,18 @@ async function signInAs(page: Page, username: string): Promise<void> {
   await page.getByRole('button', { name: 'Sign in' }).click()
   await page.waitForURL('**/intake/new')
 }
+
+// Farmer Portal: the session is in memory, so after signing in move ONLY with the nav links.
+async function signInAsFarmer(page: Page, mobile: string): Promise<void> {
+  await page.goto('/portal/login')
+  await page.getByLabel('Mobile number').fill(mobile)
+  await page.getByLabel('Password').fill('demo-password')
+  await page.getByRole('button', { name: 'Sign in' }).click()
+  await page.waitForURL('**/portal/dashboard')
+}
+
+const portalLink = (page: Page, name: 'Dashboard' | 'Receipts' | 'Inquiries') =>
+  page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name }).click()
 
 const VIEWS: { name: string; open: (page: Page) => Promise<void> }[] = [
   {
@@ -78,6 +90,70 @@ const VIEWS: { name: string; open: (page: Page) => Promise<void> }[] = [
       await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Disbursements' }).click()
       await page.getByRole('button', { name: /^View details/ }).first().click()
       await expect(page.locator('button[aria-current="true"]')).toHaveCount(1)
+    },
+  },
+  {
+    name: 'Portal login',
+    open: async (page) => {
+      await page.goto('/portal/login')
+      await expect(page.getByRole('heading', { name: /Farmer Portal/ })).toBeVisible()
+    },
+  },
+  {
+    name: 'Portal dashboard (farmer 1)',
+    open: async (page) => {
+      await signInAsFarmer(page, '0771000001')
+      await expect(page.getByRole('figure')).toHaveCount(3)
+    },
+  },
+  {
+    name: 'Portal dashboard (farmer 1, all numbers opened)',
+    open: async (page) => {
+      await signInAsFarmer(page, '0771000001')
+      await expect(page.getByRole('figure')).toHaveCount(3)
+      for (const summary of await page.getByText('Show the numbers').all()) await summary.click()
+      await expect(page.locator('figure table:visible')).toHaveCount(3)
+    },
+  },
+  {
+    name: 'Portal dashboard (farmer 2, empty)',
+    open: async (page) => {
+      await signInAsFarmer(page, '0771000002')
+      await expect(page.getByText(/No deliveries yet/)).toBeVisible()
+    },
+  },
+  {
+    name: 'Portal receipts (farmer 1)',
+    open: async (page) => {
+      await signInAsFarmer(page, '0771000001')
+      await portalLink(page, 'Receipts')
+      await expect(page.locator('main li')).toHaveCount(20)
+    },
+  },
+  {
+    name: 'Portal receipts (farmer 2, empty)',
+    open: async (page) => {
+      await signInAsFarmer(page, '0771000002')
+      await portalLink(page, 'Receipts')
+      await expect(page.getByText(/You have no receipts yet/)).toBeVisible()
+    },
+  },
+  {
+    name: 'Portal inquiries (farmer 1, replied and open)',
+    open: async (page) => {
+      await signInAsFarmer(page, '0771000001')
+      await portalLink(page, 'Inquiries')
+      await expect(page.getByText('Waiting for a reply')).toBeVisible()
+      await expect(page.getByText('Replied')).toBeVisible()
+    },
+  },
+  {
+    name: 'Portal inquiries (validation error showing)',
+    open: async (page) => {
+      await signInAsFarmer(page, '0771000001')
+      await portalLink(page, 'Inquiries')
+      await page.getByRole('button', { name: 'Send Inquiry' }).click()
+      await expect(page.getByText('Write your question first.')).toBeVisible()
     },
   },
   {
