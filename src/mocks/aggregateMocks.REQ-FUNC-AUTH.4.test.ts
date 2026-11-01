@@ -1,16 +1,23 @@
 import { describe, expect, it } from "vitest";
 import { getPayouts, getQuality, getVolume } from "../api/aggregatorApi";
 import { setAggregatorSession } from "../auth/aggregatorSession";
-import { AGGREGATE_CENTERS, AGGREGATE_TOTALS, AGGREGATOR_TOKEN } from "./aggregateMocks";
+import {
+  AGGREGATE_CENTERS,
+  AGGREGATE_CENTERS_EARLIER,
+  AGGREGATE_TOTALS,
+  AGGREGATE_TOTALS_EARLIER,
+  AGGREGATOR_TOKEN,
+} from "./aggregateMocks";
 import { db } from "./mockDb";
 
-// Exact decimal strings -> integer hundredths. No floats.
-function cents(text: string): bigint {
-  const [whole, frac = ""] = text.split(".");
+// The wire carries JSON numbers (43.5, 0). Text -> integer hundredths, so the test sums exactly (no float error).
+function cents(value: number): bigint {
+  const [whole, frac = ""] = String(value).split(".");
   return BigInt(whole) * 100n + BigInt(frac.padEnd(2, "0"));
 }
-const sumOf = (field: "totalVolumeLiters" | "earnedAmount" | "paidAmount" | "reversedAmount") =>
-  AGGREGATE_CENTERS.reduce((total, c) => total + cents(c[field]), 0n);
+type Field = "totalVolumeLiters" | "earnedAmount" | "paidAmount" | "reversedAmount";
+const sumOf = (field: Field, centers = AGGREGATE_CENTERS) =>
+  centers.reduce((total, c) => total + cents(c[field]), 0n);
 
 function signIn(token = AGGREGATOR_TOKEN) {
   setAggregatorSession({ token, expiresAt: new Date(Date.now() + 60_000).toISOString() });
@@ -29,6 +36,25 @@ describe("aggregate mocks (REQ-FUNC-AUTH.4)", () => {
     expect(sumOf("reversedAmount")).toBe(cents(AGGREGATE_TOTALS.reversedAmount));
   });
 
+  it("the earlier-period totals equal their rows too, and differ from the current ones", () => {
+    for (const field of ["totalVolumeLiters", "earnedAmount", "paidAmount", "reversedAmount"] as const) {
+      expect(sumOf(field, AGGREGATE_CENTERS_EARLIER)).toBe(cents(AGGREGATE_TOTALS_EARLIER[field]));
+    }
+    expect(AGGREGATE_TOTALS_EARLIER.totalVolumeLiters).not.toBe(AGGREGATE_TOTALS.totalVolumeLiters);
+  });
+
+  it("decimals are JSON numbers and a request before this month returns the earlier set", async () => {
+    signIn();
+    const now = new Date();
+    const from = `${now.getUTCFullYear() - 1}-01-01`;
+    const to = `${now.getUTCFullYear() - 1}-03-31`;
+    const earlier = await getVolume({ from, to, page: 1, limit: 100 });
+    expect(earlier.data.totalVolumeLiters).toBe(AGGREGATE_TOTALS_EARLIER.totalVolumeLiters);
+    const current = await getVolume({ page: 1, limit: 100 });
+    expect(typeof current.data.totalVolumeLiters).toBe("number");
+    expect(current.data.totalVolumeLiters).toBe(AGGREGATE_TOTALS.totalVolumeLiters);
+  });
+
   it("lists every Center, sorted by name then id, including one with no activity", async () => {
     signIn();
     const { data } = await getVolume({ page: 1, limit: 100 });
@@ -40,7 +66,7 @@ describe("aggregate mocks (REQ-FUNC-AUTH.4)", () => {
       "mock-agg-center-4",
       "mock-agg-center-5",
     ]);
-    expect(data.centers.at(-1)?.totalVolumeLiters).toBe("0.00");
+    expect(data.centers.at(-1)?.totalVolumeLiters).toBe(0);
     const quality = await getQuality({ page: 1, limit: 100 });
     expect(quality.data.centers.at(-1)).toMatchObject({ averageFatPercent: null, averageSnfPercent: null });
     expect(quality.data.centers.map((c) => c.collectionCenterId)).toEqual(data.centers.map((c) => c.collectionCenterId));
@@ -61,8 +87,8 @@ describe("aggregate mocks (REQ-FUNC-AUTH.4)", () => {
   it("a request whose from is before 2020-01-01 returns zeros and null averages", async () => {
     signIn();
     const volume = await getVolume({ from: "2019-12-31", to: "2020-01-31", page: 1, limit: 100 });
-    expect(volume.data.totalVolumeLiters).toBe("0.00");
-    expect(volume.data.centers.every((c) => c.totalVolumeLiters === "0.00")).toBe(true);
+    expect(volume.data.totalVolumeLiters).toBe(0);
+    expect(volume.data.centers.every((c) => c.totalVolumeLiters === 0)).toBe(true);
     const quality = await getQuality({ from: "2019-12-31", to: "2020-01-31", page: 1, limit: 100 });
     expect(quality.data.averageFatPercent).toBeNull();
     expect(quality.data.centers.every((c) => c.averageSnfPercent === null)).toBe(true);
