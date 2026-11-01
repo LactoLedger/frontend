@@ -94,6 +94,7 @@ export default function AggregateDashboardView() {
       {error !== null && (
         <div className="space-y-2">
           <FormMessage>{`Could not load the network overview. ${error}`}</FormMessage>
+          {report !== null && <p>Showing the previous figures.</p>}
           <button type="button" className="btn btn-secondary" onClick={reload}>
             Try again
           </button>
