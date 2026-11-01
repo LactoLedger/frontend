@@ -19,7 +19,7 @@ function Cell({ label, value }: { label: string; value: number | string | null }
 export default function CenterTable({ rows, total }: CenterTableProps) {
   return (
     <table className="responsive-table aggregate-table">
-      <caption className="p-3 text-left text-sm font-semibold">{total} Collection Centers</caption>
+      <caption className="p-3 text-left text-sm font-semibold">{total === 1 ? '1 Collection Center' : `${total} Collection Centers`}</caption>
       <thead>
         <tr>
           <th scope="col">Collection Center</th>
