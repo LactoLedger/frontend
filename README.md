@@ -208,6 +208,10 @@ npm run verify:all      # npm run verify, then npm run e2e
 - Project `ui-audit` (`e2e/ui-audit.spec.ts`; mock mode): every Staff view and every Farmer Portal view at 360 x 640 and 768 x 1024, and the Aggregator views also at 1280 x 800: 44 x 44 px targets, no horizontal scrolling, axe-core with colour-contrast enabled. No WCAG level is claimed (TBD-12).
 - The stub API accepts `POST /__stub/config` (`{ dropFirstResponse, sessionSeconds }`), `GET /__stub/intakes` and `POST /__stub/reset`, so tests need no restart.
 
+### Aggregator smoke test against a LOCAL backend (not part of `npm run verify`)
+
+`npm run smoke:aggregate` (`scripts/smoke-aggregate.mjs`) checks the three aggregate routes, the 400/401 rules and the 403 boundary (the Aggregator token on `/api/v1/farmers`, `/api/v1/inquiries` and `POST /api/v1/intakes`) against a real backend. It refuses to run unless `SMOKE_API_BASE` is localhost, 127.0.0.1 or [::1]. Set `SMOKE_API_BASE`, `SMOKE_AGG_USER`, `SMOKE_AGG_PASS` (and optionally `SMOKE_STAFF_USER`, `SMOKE_STAFF_PASS`) in your shell; run it with no variables to see the usage. It never prints tokens, passwords or response bodies. No Aggregator can be provisioned yet (TBD-18): add a row to `aggregator_management_official` in a LOCAL database only, with a bcrypt hash made locally, never committed and never in a shared database. See `docs/test-reports/aggregator-walkthrough.md`.
+
 ## Stages
 
 1. Foundation: API client, auth session, guards (UX only), Staff/Admin shell, Login, /403 and /404 (done).
