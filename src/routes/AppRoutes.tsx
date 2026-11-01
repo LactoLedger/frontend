@@ -1,4 +1,5 @@
 import { Navigate, Route, Routes } from 'react-router-dom'
+import PortalShell from '../components/shell/PortalShell'
 import StaffShell from '../components/shell/StaffShell'
 import AggregatorDashboardPage from '../pages/aggregator/AggregatorDashboardPage'
 import PortalDashboardPage from '../pages/portal/PortalDashboardPage'
@@ -13,9 +14,10 @@ import FarmersPage from '../pages/staff/FarmersPage'
 import InquiriesPage from '../pages/staff/InquiriesPage'
 import LoginPage from '../pages/staff/LoginPage'
 import NewIntakePage from '../pages/staff/NewIntakePage'
+import RequirePortalSession from './RequirePortalSession'
 import RequireStaffSession from './RequireStaffSession'
 
-// Route table, mirrors SRS §4.1. Guards on the Staff/Admin routes are UX only; the backend enforces authorization.
+// Route table, mirrors SRS §4.1. Guards on the Staff/Admin and Farmer Portal routes are UX only; the backend enforces authorization.
 export default function AppRoutes() {
   return (
     <Routes>
@@ -36,9 +38,15 @@ export default function AppRoutes() {
 
       {/* Farmer Portal */}
       <Route path="/portal/login" element={<PortalLoginPage />} />
-      <Route path="/portal/dashboard" element={<PortalDashboardPage />} />
-      <Route path="/portal/receipts" element={<PortalReceiptsPage />} />
-      <Route path="/portal/inquiries" element={<PortalInquiriesPage />} />
+      {/* Assumption: "/portal" is not in SRS §4.1; redirects to the first Farmer Portal view */}
+      <Route path="/portal" element={<Navigate to="/portal/dashboard" replace />} />
+      <Route element={<RequirePortalSession />}>
+        <Route element={<PortalShell />}>
+          <Route path="/portal/dashboard" element={<PortalDashboardPage />} />
+          <Route path="/portal/receipts" element={<PortalReceiptsPage />} />
+          <Route path="/portal/inquiries" element={<PortalInquiriesPage />} />
+        </Route>
+      </Route>
 
       {/* Aggregator Management */}
       <Route path="/aggregator/dashboard" element={<AggregatorDashboardPage />} />
