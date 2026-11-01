@@ -3,6 +3,7 @@ import { usePortalAuth } from '../../auth/usePortalAuth'
 import { useOnlineStatus } from '../../hooks/useOnlineStatus'
 import Icon from './Icon'
 import type { IconName } from './Icon'
+import NoInstallNote from '../../features/portal/NoInstallNote'
 import UpdateBanner from './UpdateBanner'
 
 const NAV_ITEMS: { to: string; label: string; icon: IconName }[] = [
@@ -78,6 +79,7 @@ export default function PortalShell() {
       </aside>
       <div className="flex min-w-0 flex-1 flex-col pb-16 md:pb-0">
         <UpdateBanner />
+        <NoInstallNote />
         <Outlet />
       </div>
     </div>
