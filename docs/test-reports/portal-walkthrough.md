@@ -23,7 +23,7 @@ Spec: `e2e/portal-walkthrough.spec.ts` (helpers: `e2e/portal.helpers.ts`, shared
 | F Cross-cutting | 1 | 0 | 0 | 0 |
 | **Total `portal`** | **29** | **0** | **0** | **6** |
 
-Plus 16 portal views x 2 sizes in project `ui-audit` (32 tests with the 16 Staff ones): all pass after the one fix listed under "Bugs and findings".
+Plus 8 portal views x 2 sizes = 16 tests in project `ui-audit` (32 tests with the 16 Staff ones): all pass after the one fix listed under "Bugs and findings".
 
 ## A. Login and session
 
