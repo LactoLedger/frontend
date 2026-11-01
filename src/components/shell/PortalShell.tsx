@@ -30,7 +30,7 @@ export default function PortalShell() {
       <aside className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-white px-4 py-2 md:min-h-screen md:w-56 md:shrink-0 lg:w-64 md:flex-col md:flex-nowrap md:items-stretch md:justify-start md:gap-0 md:border-b-0 md:bg-primary md:p-0">
         <div className="min-w-0 md:border-b md:border-white/10 md:px-6 md:py-6">
           <p className="text-lg font-bold tracking-tight text-primary md:text-xl md:text-white">LactoLedger</p>
-          <p className="text-sm text-secondary md:mt-1 md:text-xs md:text-white/70">Farmer Portal</p>
+          <p className="text-sm text-secondary md:mt-1 md:text-xs md:text-white/90">Farmer Portal</p>
         </div>
         <div className="flex flex-wrap items-center gap-2 md:order-3 md:flex-col md:items-stretch md:border-t md:border-white/10 md:px-3 md:py-4">
           <span
