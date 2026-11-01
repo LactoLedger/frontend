@@ -55,6 +55,95 @@ Sign in at `/portal/login` (the Staff login is `/login`). Password for all three
 - The Farmer Portal session is IN MEMORY (decision D1): a reload signs you out, by design. Mock data resets on every full page load, so move with the navigation links after signing in.
 - The mock serves: `POST /api/v1/auth/portal/login`, `GET /api/v1/portal/receipts`, `GET /api/v1/portal/dashboard`, `GET /api/v1/portal/inquiries` and `POST /api/v1/inquiries`. All are in `src/mocks/handlers.ts` (data in `src/mocks/mockDb.ts`).
 
+### Farmer Portal: signing in
+
+The demo Farmer logins above work only in mock mode. Mocks start only when `import.meta.env.DEV` is true and `VITE_USE_MOCKS` is `'true'` (`src/main.tsx`), and `npm run dev:mock` sets that for you.
+
+| How you run it                 | What you get                                                                                                |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------- |
+| Mock mode (`npm run dev:mock`) | Demo Farmers, no backend needed. The session and the data are fake.                                         |
+| Real backend (`npm run dev`)   | Needs the setup below. No Farmer can sign in without it: nothing issues Farmer Portal credentials (TBD-20). |
+
+#### Troubleshooting
+
+| Symptom                                                                         | Likely cause                                                                                                                                 | Fix                                                                                                                                         |
+| ------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `0771000001` and the other demo logins fail, or show "We could not sign you in" | You started the app with `npm run dev`, `npm run preview` or a build, so the request went to the real backend                                | Stop the server and run `npm run dev:mock`. In the browser Network tab, the `portal/login` request should be answered by the mock with 200. |
+| Sign-in fails in mock mode                                                      | Typo                                                                                                                                         | Type the number exactly, with no spaces. The password is `demo-password`.                                                                   |
+| A reload signs you out                                                          | By design (decision D1: the Farmer Portal Session is kept in memory only)                                                                    | Sign in again. In mock mode, move with the navigation links, because mock data resets on a full page load.                                  |
+| The real backend rejects a Farmer with the same message                         | The Farmer has no password set, or the phone type is Basic phone (`FEATURE_PHONE`). The backend gives one 401 for every cause (ADR-0004 F4). | Set a password as described below, and register the Farmer with the phone type Smartphone.                                                  |
+
+#### Testing the Farmer Portal against the real backend (dev-only workaround for TBD-20)
+
+This needs the backend repo, JDK 21 and Docker Desktop. Run the backend commands from the backend folder. Every value below in `<angle brackets>` is a placeholder you replace with your own throwaway dev value. This was written from the backend README and code; the full run was not tried end to end (not verified).
+
+1. **Start MySQL and the backend** as in the backend README, sections "Run locally" and "Local MySQL with Docker". Also set the four `BOOTSTRAP_*` variables (backend README, "First Collection Center and Admin") so a first Collection Center Admin exists. The hash contains `$`, so put it in SINGLE quotes. Make the Admin hash with the helper in step 4.
+
+   PowerShell:
+
+   ```powershell
+   $env:BOOTSTRAP_CENTER_NAME='<center name>'
+   $env:BOOTSTRAP_CENTER_REGION='<region>'
+   $env:BOOTSTRAP_ADMIN_USERNAME='<admin username>'
+   $env:BOOTSTRAP_ADMIN_PASSWORD_HASH='<hash of the Admin dev password>'
+   ```
+
+   bash:
+
+   ```sh
+   export BOOTSTRAP_CENTER_NAME='<center name>'
+   export BOOTSTRAP_CENTER_REGION='<region>'
+   export BOOTSTRAP_ADMIN_USERNAME='<admin username>'
+   export BOOTSTRAP_ADMIN_PASSWORD_HASH='<hash of the Admin dev password>'
+   ```
+
+2. **Start the frontend** with `npm run dev`. The Vite proxy sends `/api` to port 8080. Check that `VITE_USE_MOCKS` is not `true` in your `.env`.
+3. **Register a Farmer.** Sign in at `/login` as the bootstrap Admin. Go to Farmers, choose Register New Farmer, set the phone type to Smartphone, and record the signed consent. Open the Farmer's detail panel and copy the farmer id from the address bar (`?farmer=<id>`).
+4. **Make a BCrypt hash of a throwaway dev password** with the backend helper. First write the classpath once.
+
+   bash:
+
+   ```sh
+   ./mvnw -q dependency:build-classpath -Dmdep.outputFile=target/cp.txt
+   java -cp "$(cat target/cp.txt)" scripts/HashBootstrapPassword.java
+   ```
+
+   PowerShell:
+
+   ```powershell
+   ./mvnw -q dependency:build-classpath -Dmdep.outputFile=target/cp.txt
+   java -cp (Get-Content target\cp.txt) scripts\HashBootstrapPassword.java
+   ```
+
+   Type the password at the hidden prompt. Only the hash is printed; it starts with `$2a$12$`. Copy it.
+
+5. **Store the hash** with the interactive MySQL client, from the backend folder:
+
+   ```sh
+   docker compose exec mysql mysql -u <DB_USERNAME> -p lactoledger
+   ```
+
+   Then, at the `mysql>` prompt:
+
+   ```sql
+   UPDATE farmer SET portal_credentials_hash = '<hash from step 4>' WHERE farmer_id = '<id>' AND phone_type = 'SMARTPHONE';
+   ```
+
+   MySQL should answer `1 row affected`. `0 rows` means a wrong id or a Basic phone Farmer. Do NOT paste the hash into a PowerShell or bash command line: the `$` characters get expanded. Do not save it in a file or in Git. You cannot find the row by mobile number: the number is stored encrypted (ADR-0004, ADR-0015), so use the farmer id.
+
+6. **Sign in** at `/portal/login` with the Farmer's mobile number and the dev password.
+
+What to check:
+
+- A Farmer with no Intakes shows the empty states and can send an Inquiry.
+- A second Farmer registered with the phone type Basic phone cannot sign in (same message).
+- The Admin sees the Inquiry on `/inquiries` and replies. The Farmer sees the reply after signing in again (a reload signs out).
+- Dashboard data appears after Intakes are recorded for the Farmer on the Staff Intake page (`/intake/new`).
+- SMS Receipt rows may not exist on the real backend with dummy Notify.lk keys. This is NOT verified: check the receipts list, do not assume it.
+- Read one timestamp in the Network tab and see whether it ends in "Z" (open question P8 in `docs/open-contract-questions.md`).
+
+This is a manual workaround, not an account-creation feature. There is no screen or API that sets a Farmer password (TBD-20), no password reset, and no lockout (TBD-19). Never use real Farmer data or reuse a real password.
+
 ### Farmers, Collection Centers and Inquiries (Stage 4)
 
 - **/farmers**: server-side paged, searchable (mobile-number prefix) and sortable list; Register New Farmer, then the signed-consent step (the server logs the time); a detail panel (`?farmer=<id>`) with phone type, contact details and bank details. Staff and Admin may do all of this.
@@ -175,7 +264,7 @@ Manual (on a production build: `npm run build && npm run preview`, with `npm run
 - [ ] **Proof of Payment photo from a phone camera:** "Take a photo" opens the camera, the photo is accepted and previewed, and the upload works against the real backend (check the backend and proxy upload limits first: a normal phone photo is several MB).
 - [ ] **Lighthouse PWA audit** on the preview build (installable, offline, icons). The icons are placeholders until the owner supplies final artwork.
 - [ ] **Farmer Portal on a real Android phone at 360 px:** sign in, dashboard, receipts, send an Inquiry, sign out; a reload signs you out (by design).
-- [ ] **Real Farmer login against the backend** (blocked by TBD-20: nothing sets Farmer Portal credentials yet).
+- [ ] **Real Farmer login against the backend:** possible only with the manual hash workaround in [Testing the Farmer Portal against the real backend](#testing-the-farmer-portal-against-the-real-backend-dev-only-workaround-for-tbd-20). Nothing sets Farmer Portal credentials yet (TBD-20).
 - [ ] **Receipt and Inquiry times against the real backend's JSON:** check whether timestamps carry a zone. The portal reads a zone-less value as UTC; Staff screens do not (see `docs/open-contract-questions.md`, P8).
 - [ ] **A short trial with a real Farmer of low digital literacy** (wording of the sign-in failure message, the charts, the Inquiry form).
 - [ ] **Decide the install question:** a portal `start_url` is needed before Farmers could install (`docs/open-contract-questions.md`, P12).
