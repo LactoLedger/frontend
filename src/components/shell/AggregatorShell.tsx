@@ -2,6 +2,7 @@ import { Outlet, useNavigate } from 'react-router-dom'
 import { useAggregatorAuth } from '../../auth/useAggregatorAuth'
 import { useOnlineStatus } from '../../hooks/useOnlineStatus'
 import Icon from './Icon'
+import UpdateBanner from './UpdateBanner'
 
 // Layout for the Aggregator Management routes (docs/ui_design.html, shell-aggregator). Read-only
 // surface: no navigation links, and no link to any Staff or Farmer route. Pages render their own <main>.
@@ -39,6 +40,7 @@ export default function AggregatorShell() {
           </div>
         </div>
       </header>
+      <UpdateBanner />
       <Outlet />
     </div>
   )
