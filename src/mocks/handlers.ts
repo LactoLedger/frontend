@@ -42,6 +42,46 @@ function ok(data: unknown, meta: unknown = null, status = 200) {
 }
 
 const forbidden = () => fail(403, "Insufficient privileges for this action");
+
+// ---- Farmer Portal (SRS 4.3.4, ADR-0004). Real login is impossible until credentials can be set (TBD-20). ----
+// Demo Farmers exist only here. The mobile numbers are fake.
+interface DemoPortalFarmer {
+  mobileNumber: string;
+  password: string | null; // null: FEATURE_PHONE, no password ever works
+  token: string;
+}
+const DEMO_PORTAL_FARMERS: DemoPortalFarmer[] = [
+  { mobileNumber: "0771000001", password: "demo-password", token: "mock-farmer-token-1" }, // SMARTPHONE, has history
+  { mobileNumber: "0771000002", password: "demo-password", token: "mock-farmer-token-2" }, // SMARTPHONE, no history
+  { mobileNumber: "0771000003", password: null, token: "mock-farmer-token-3" }, // FEATURE_PHONE
+];
+
+// ONE body for every portal login failure (ADR-0004 F4): the cause must not be visible.
+const PORTAL_LOGIN_FAILURE = "Invalid mobile number or password";
+
+export type PortalCaller = { mobileNumber: string };
+
+function portalCallerOf(request: Request): PortalCaller | null {
+  const header = request.headers.get("Authorization");
+  const farmer = DEMO_PORTAL_FARMERS.find(
+    (candidate) => candidate.password !== null && header === `Bearer ${candidate.token}`,
+  );
+  return farmer ? { mobileNumber: farmer.mobileNumber } : null;
+}
+
+// Guard for every portal route handler: returns the caller, or the error response to send.
+// 401 no/unknown token; 403 Staff or Admin token; 403 any farmerId or collectionCenterId parameter.
+export function portalGuard(request: Request): PortalCaller | Response {
+  const caller = portalCallerOf(request);
+  if (!caller) return callerOf(request) ? forbidden() : unauthorized();
+  const params = new URL(request.url).searchParams;
+  if (params.has("farmerId") || params.has("collectionCenterId")) {
+    return fail(403, "Not authorized to access this resource");
+  }
+  return caller;
+}
+
+
 const notFound = () => fail(404, "Resource not found");
 const invalid = () => fail(400, "Invalid request");
 
@@ -133,6 +173,32 @@ export const handlers = [
       });
     }
     return fail(401, "Invalid credentials");
+  }),
+
+  http.post("*/api/v1/auth/portal/login", async ({ request }) => {
+    const body = (await request.json().catch(() => null)) as
+      | { mobileNumber?: unknown; password?: unknown }
+      | null;
+    if (
+      !body ||
+      !isText(body.mobileNumber) ||
+      !isText(body.password) ||
+      !/^\S{1,20}$/u.test(body.mobileNumber) ||
+      body.password.trim() === "" ||
+      byteLength(body.password) > 72
+    ) {
+      return invalid();
+    }
+    const farmer = DEMO_PORTAL_FARMERS.find((candidate) => candidate.mobileNumber === body.mobileNumber);
+    if (!farmer || farmer.password === null || farmer.password !== body.password) {
+      return fail(401, PORTAL_LOGIN_FAILURE);
+    }
+    return ok({
+      token: farmer.token,
+      tokenType: "Bearer",
+      expiresAt: new Date(Date.now() + MOCK_SESSION_MS).toISOString(),
+      role: "FARMER",
+    });
   }),
 
   // ---- Collection Centers and Staff/Admin accounts (SRS §4.3.4, implemented in the backend) ----
