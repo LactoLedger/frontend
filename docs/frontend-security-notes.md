@@ -103,3 +103,5 @@ Decision D1: the Farmer Portal JWT is kept in memory only (`src/auth/portalSessi
 - **What a reload costs.** A Farmer who reloads or closes the tab signs in again.
 - **Why not an httpOnly cookie.** It would hide the token from script, but it needs backend work (cookie issue, CORS with credentials, CSRF protection) that does not exist. Revisit if the backend adds it.
 - No password or mobile number is stored or logged; the mobile number is never in a URL.
+
+Farmer Portal data (receipts, Inquiries and replies) is never stored on the device: no localStorage, sessionStorage, IndexedDB, cookie or cache, and the Service Worker does not cache portal responses.
