@@ -1,6 +1,8 @@
 import { render } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import AuthProvider from '../auth/AuthProvider'
+import PortalAuthProvider from '../auth/PortalAuthProvider'
+import { setPortalSession } from '../auth/portalSession'
 import { tokenStore } from '../auth/tokenStore'
 import AppRoutes from '../routes/AppRoutes'
 import LocationSpy from './LocationSpy'
@@ -24,6 +26,14 @@ export async function seedSession(
   if (withCenter) await tokenStore.saveCenter(TEST_CENTER)
 }
 
+// In-memory portal session (decision D1): nothing is written to any storage.
+export function seedPortalSession(expiresInMs = 60 * 60 * 1000) {
+  setPortalSession({
+    token: 'mock-farmer-token-1',
+    expiresAt: new Date(Date.now() + expiresInMs).toISOString(),
+  })
+}
+
 export { currentLocation } from './locationState'
 
 export function renderApp(path: string) {
@@ -31,7 +41,9 @@ export function renderApp(path: string) {
     <MemoryRouter initialEntries={[path]}>
       <LocationSpy />
       <AuthProvider>
-        <AppRoutes />
+        <PortalAuthProvider>
+          <AppRoutes />
+        </PortalAuthProvider>
       </AuthProvider>
     </MemoryRouter>,
   )
