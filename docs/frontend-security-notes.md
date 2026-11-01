@@ -105,3 +105,9 @@ Decision D1: the Farmer Portal JWT is kept in memory only (`src/auth/portalSessi
 - No password or mobile number is stored or logged; the mobile number is never in a URL.
 
 Farmer Portal data (receipts, Inquiries and replies) is never stored on the device: no localStorage, sessionStorage, IndexedDB, cookie or cache, and the Service Worker does not cache portal responses.
+
+## 10. What the Farmer Portal e2e proved, and what it did not
+
+Proved in real Chromium (project `portal`, MSW mocks): the portal token exists only in memory (after sign-in nothing containing it is in localStorage, sessionStorage, cookies or any IndexedDB database; a reload signs out); every portal request carries the portal token and no request carries a Farmer or Collection Center id; the portal console output never contains a token, a mobile number or other demo values (the automatic console check, with the Farmer demo values added to the sensitive list); a Staff session cannot open a portal route and a portal session cannot open a Staff route.
+
+Not proved: a real XSS review of the code, a real Content-Security-Policy run (the e2e runs the dev server, whose headers are not the production headers), anything against the real backend (no Farmer can log in yet, TBD-20), and the behaviour of a real phone browser.
