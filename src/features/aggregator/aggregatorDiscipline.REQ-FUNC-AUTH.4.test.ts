@@ -20,6 +20,11 @@ const FILES = [
   ...["src/pages/aggregator", "src/features/aggregator"].filter(existsSync).flatMap(sourceFiles),
 ];
 
+const name = (path: string) => path.split(/[\\/]/).pop() ?? path;
+const read = (path: string) => stripNoise(readFileSync(path, "utf8"));
+const UI_FILES = ["src/pages/aggregator", "src/features/aggregator"].flatMap(sourceFiles);
+const SCALE_FILE = "barScale.ts";
+
 function findWriteMethods(code: string): string[] {
   const clean = stripNoise(code);
   const quoted = /["'`](?:POST|PUT|PATCH|DELETE)["'`]/.test(code);
@@ -77,10 +82,61 @@ describe("aggregator discipline (REQ-FUNC-AUTH.4)", () => {
     const found: string[] = [];
     for (const path of FILES) {
       const code = readFileSync(path, "utf8");
-      for (const v of [...findWriteMethods(code), ...findForbiddenImports(code), ...findNumeric(code)]) {
+      // barScale.ts is the only geometry file (fractions, never rendered): exempt from the numeric scan only.
+      const numeric = name(path) === SCALE_FILE ? [] : findNumeric(code);
+      for (const v of [...findWriteMethods(code), ...findForbiddenImports(code), ...numeric]) {
         found.push(`${path}: ${v}`);
       }
     }
     expect(found).toEqual([]);
+  });
+
+  it("barScale.ts is the only file that converts values to numbers", () => {
+    const converting = UI_FILES.filter((path) => /\bNumber\(|\bMath\.max\(/.test(read(path)));
+    expect(converting.map(name)).toEqual([SCALE_FILE]);
+  });
+
+  it("decimalText.ts uses text operations only", () => {
+    const code = read("src/features/aggregator/decimalText.ts");
+    expect(code).not.toMatch(/\bMath\./);
+    expect(code).not.toMatch(/\bNumber\b/);
+  });
+
+  it("no other file parses, rounds or formats numbers", () => {
+    const found = UI_FILES.filter(
+      (path) =>
+        name(path) !== SCALE_FILE &&
+        /\bparseFloat\b|\bparseInt\b|\.toFixed\b|\.toLocaleString\b|\bIntl\b/.test(read(path)),
+    );
+    expect(found.map(name)).toEqual([]);
+  });
+
+  it("components only import scaleBars from barScale and never render a fraction as text", () => {
+    for (const path of UI_FILES.filter((file) => file.endsWith(".tsx"))) {
+      const source = readFileSync(path, "utf8");
+      for (const match of source.matchAll(/import\s*\{([^}]*)\}\s*from\s*['"]\.\/barScale['"]/g)) {
+        const imported = match[1].split(",").map((part) => part.trim()).filter(Boolean);
+        expect(imported, path).toEqual(["scaleBars"]);
+      }
+      expect(stripNoise(source), path).not.toMatch(/\{\s*(?:String\()?\s*fractions\b[^}]*\}\s*<\//);
+    }
+  });
+
+  it("no dashboard file has a form, link, input, textarea or a click handler on a row, cell or list item", () => {
+    const found: string[] = [];
+    // The login page is the one place with a form and text inputs.
+    const dashboardFiles = UI_FILES.filter((file) => file.endsWith(".tsx") && name(file) !== "AggregatorLoginPage.tsx");
+    expect(dashboardFiles.map(name)).toEqual(expect.arrayContaining(["AggregateDashboardView.tsx", "CenterTable.tsx"]));
+    for (const path of dashboardFiles) {
+      const source = readFileSync(path, "utf8");
+      if (/<form\b|<a[\s>]|<input\b|<textarea\b/.test(source)) found.push(`${path}: form/link/input`);
+      if (/<(?:tr|td|li)\b[^>]*\bonClick\b/.test(source)) found.push(`${path}: click on tr/td/li`);
+    }
+    expect(found).toEqual([]);
+  });
+
+  it("the scanner for the UI rules fails on a fixture", () => {
+    expect(/<form\b|<a[\s>]|<input\b|<textarea\b/.test("<a href='/x'>x</a>")).toBe(true);
+    expect(/<(?:tr|td|li)\b[^>]*\bonClick\b/.test("<tr onClick={go}>")).toBe(true);
   });
 });
