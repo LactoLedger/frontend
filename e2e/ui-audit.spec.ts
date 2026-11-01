@@ -12,6 +12,9 @@ const VIEWPORTS = [
   { name: 'tablet 768x1024', width: 768, height: 1024 },
 ] as const
 
+// Desktop first (SRS §4.1): the Aggregator views also run at a desktop size.
+const AGGREGATOR_VIEWPORTS = [...VIEWPORTS, { name: 'desktop 1280x800', width: 1280, height: 800 }] as const
+
 const MIN_TARGET = 44
 
 /**
@@ -42,7 +45,14 @@ async function signInAsFarmer(page: Page, mobile: string): Promise<void> {
 const portalLink = (page: Page, name: 'Dashboard' | 'Receipts' | 'Inquiries') =>
   page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name }).click()
 
-const VIEWS: { name: string; open: (page: Page) => Promise<void> }[] = [
+interface AuditView {
+  name: string
+  open: (page: Page) => Promise<void>
+  /** Defaults to phone and tablet. */
+  viewports?: readonly { name: string; width: number; height: number }[]
+}
+
+const VIEWS: AuditView[] = [
   {
     name: 'Login',
     open: async (page) => {
@@ -157,6 +167,26 @@ const VIEWS: { name: string; open: (page: Page) => Promise<void> }[] = [
     },
   },
   {
+    name: 'Aggregator login',
+    viewports: AGGREGATOR_VIEWPORTS,
+    open: async (page) => {
+      await page.goto('/aggregator/login')
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+    },
+  },
+  {
+    name: 'Aggregator dashboard (loaded)',
+    viewports: AGGREGATOR_VIEWPORTS,
+    open: async (page) => {
+      await page.goto('/aggregator/login')
+      await page.getByLabel('Username').fill('demo-aggregator')
+      await page.getByLabel('Password').fill('demo-password')
+      await page.getByRole('button', { name: 'Sign in' }).click()
+      await page.waitForURL('**/aggregator/dashboard')
+      await expect(page.getByRole('table')).toBeVisible()
+    },
+  },
+  {
     name: '/403',
     open: async (page) => {
       await page.goto('/403')
@@ -236,8 +266,8 @@ async function axeViolations(page: Page): Promise<string[]> {
   })
 }
 
-for (const viewport of VIEWPORTS) {
-  for (const view of VIEWS) {
+for (const view of VIEWS) {
+  for (const viewport of view.viewports ?? VIEWPORTS) {
     test(`REQ-NF-USAB-4.1: ${view.name} at ${viewport.name}`, async ({ page }) => {
       await page.setViewportSize({ width: viewport.width, height: viewport.height })
       await view.open(page)
