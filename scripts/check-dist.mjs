@@ -39,6 +39,8 @@ const FORBIDDEN_TOKENS = [
   "mocks/handlers",
   "demo-admin",
   "Demo Collection Center",
+  "Aaa Alpha 2019", // src/mocks/realBackendFixtures.ts
+  "mock-aggregator-token",
 ];
 for (const file of files.filter((f) => /\.(js|mjs|html|map)$/.test(f))) {
   const text = readFileSync(file, "utf8");
