@@ -14,6 +14,11 @@ export interface RequestOptions {
   token?: string;
   /** Abort and report a network error after this long (default DEFAULT_REQUEST_TIMEOUT_MS). */
   timeoutMs?: number;
+  /**
+   * Called on a 401 (auth=true) INSTEAD of the global handler. Used by the Farmer Portal, whose
+   * session is separate from the Staff session (REQ-FUNC-PORTAL.10).
+   */
+  onUnauthorized?: () => void;
 }
 
 export interface ApiResult<T> {
@@ -65,6 +70,7 @@ export async function request<T>(
     headers: extraHeaders,
     token: explicitToken,
     timeoutMs = DEFAULT_REQUEST_TIMEOUT_MS,
+    onUnauthorized: perCallUnauthorized,
   }: RequestOptions = {},
 ): Promise<ApiResult<T>> {
   const headers: Record<string, string> = { Accept: "application/json" };
@@ -115,7 +121,7 @@ export async function request<T>(
   if (controller.signal.aborted) throw abortOrNetwork(timedOut, controller.signal);
 
   if (!response.ok) {
-    if (response.status === 401 && auth) unauthorizedHandler?.();
+    if (response.status === 401 && auth) (perCallUnauthorized ?? unauthorizedHandler)?.();
     throw createApiError("http", response.status, envelope?.error);
   }
   if (envelope === null || envelope.success === false) {
