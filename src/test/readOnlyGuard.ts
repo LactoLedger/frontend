@@ -2,8 +2,12 @@
 // REQ-FUNC-AUTH.4: "no edit/create/delete affordance exists anywhere on the page". Not a test file and
 // no test-runner imports: the e2e specs import the constants from here.
 
-/** The ONLY accessible names an interactive element on the Aggregator dashboard may have. */
-export const ALLOWED_CONTROL_NAMES = ['Sign out', 'Previous', 'Next', 'Try again', 'Period', 'Per page'] as const
+/**
+ * The ONLY accessible names an interactive element on the Aggregator dashboard may have.
+ * "Reload" appears only when a new app version is waiting (UpdateBanner). It never writes data; it reloads the
+ * page, which signs the in-memory session out. The person chooses it. It is absent in every normal state.
+ */
+export const ALLOWED_CONTROL_NAMES = ['Sign out', 'Previous', 'Next', 'Try again', 'Period', 'Per page', 'Reload'] as const
 
 /** No control may be named with one of these verbs (headings such as "Reversed" or "Disbursed" are not controls). */
 export const WRITE_VERBS =
