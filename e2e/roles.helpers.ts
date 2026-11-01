@@ -17,7 +17,19 @@ export const FARMER_WITH_CONSENT = { full: '0771234007', last: '4007' } // i=1, 
 export const FARMER_NO_CONSENT = { full: '0771234021', last: '4021' } // i=3, consent not recorded
 
 // Secrets and personal data that must never reach the console.
-export const SENSITIVE = ['mock-token', 'mock-token-staff', 'Bearer ', '0771234', '0712345', 'IDEM']
+export const SENSITIVE = [
+  'mock-token',
+  'mock-token-staff',
+  'Bearer ',
+  '0771234',
+  '0712345',
+  'IDEM',
+  // Farmer Portal demo values (project `portal`): tokens and the demo mobile numbers.
+  'mock-farmer-token',
+  '0771000001',
+  '0771000002',
+  '0771000003',
+]
 
 /** MSW's own console logging: `[MSW]` group headers and the `Request {…}` / `Response {…}` objects under them. */
 export const MSW_LOG = /\[MSW\]|^log: (Request|Response) \{/
@@ -30,6 +42,8 @@ export interface Recorded {
   url: string
   body: string | null
   idempotencyKey: string | null
+  /** The Authorization request header, when the browser exposes it to the test. */
+  authorization: string | null
 }
 
 export interface RolesFixtures {
@@ -84,6 +98,7 @@ export const test = base.extend<RolesFixtures>({
           url: request.url(),
           body: request.postData(),
           idempotencyKey: request.headers()['idempotency-key'] ?? null,
+          authorization: request.headers()['authorization'] ?? null,
         })
       }
     })
