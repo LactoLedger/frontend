@@ -2,8 +2,8 @@
 export default function PortalInquiriesPage() {
   return (
     <main>
-      <h1>Farmer Portal Inquiries</h1>
-      <p>Placeholder: implemented in a later Epic</p>
+      <h1 className="page-title">Inquiries</h1>
+      <p>Your Inquiries and replies will appear here. Coming soon.</p>
     </main>
   )
 }
