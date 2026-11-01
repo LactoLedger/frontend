@@ -94,3 +94,12 @@ Stage 6, REQ-FUNC-AUTH.5. This is a trade-off, not a compliance claim. No legal 
 - **Limits.** The window ends at `expiresAt + OFFLINE_GRACE_MS` (a second timer ends the session) and an online expiry ends the session at once. Any 401 never ends a limited session by itself; "Sign in to send" does. The route guard allows only `/intake/new` while limited, which is UX only: the backend decides.
 - **Mitigations to decide.** A backend token lifetime of at least one collection shift (so grace mode is rare), a shorter window, and a device lock or app PIN (not built).
 
+## 9. Farmer Portal token storage
+
+Decision D1: the Farmer Portal JWT is kept in memory only (`src/auth/portalSession.ts`, a module-level store). It is cleared on sign-out, on expiry (the timer at `expiresAt`), on a 401 and on any page reload. No localStorage, sessionStorage, IndexedDB or cookie is used, and the Staff `tokenStore`, the Intake queue and the Service Worker are not touched.
+
+- **Why.** The token lifetime is short (TBD-06, 60 minutes placeholder), the Service Worker does not need the token (no offline portal work), and nothing should stay on the Farmer's phone, which may be shared.
+- **What an XSS bug could reach.** Script running in the page could read the module-level token while the page is open, and call the portal API as that Farmer until the token expires. Nothing is left behind after a reload, so a stolen device or a later visitor finds no token. The mitigations are the same as in section 3 (no `dangerouslySetInnerHTML`, no `eval`, CSP).
+- **What a reload costs.** A Farmer who reloads or closes the tab signs in again.
+- **Why not an httpOnly cookie.** It would hide the token from script, but it needs backend work (cookie issue, CORS with credentials, CSRF protection) that does not exist. Revisit if the backend adds it.
+- No password or mobile number is stored or logged; the mobile number is never in a URL.
