@@ -5,7 +5,7 @@ import { disbursementId } from "../mocks/mockDb";
 import { MOCK_FARMERS } from "../mocks/handlers";
 import { farmerCache } from "../features/farmers/farmerCache";
 import { axeViolations } from "./axe";
-import { renderApp, seedSession } from "./renderApp";
+import { renderApp, seedPortalSession, seedSession } from "./renderApp";
 
 // Automated checks with axe-core for common accessibility problems on every Staff view (REQ-NF-USAB).
 // TBD-12 is OPEN: these tests claim NO WCAG level. Colour contrast is not checked here (jsdom has no
@@ -90,6 +90,19 @@ describe("accessibility checks (axe-core) on each Staff view", () => {
   it("Disbursements: Staff view", async () => {
     await open(`/disbursements?d=${disbursementId(4)}`, "COLLECTION_CENTER_STAFF");
     await screen.findByText("Only a Collection Center Admin can change a Disbursement");
+    await expectNoViolations();
+  });
+
+  it("Farmer Portal login", async () => {
+    renderApp("/portal/login");
+    await screen.findByRole("heading", { level: 1 });
+    await expectNoViolations();
+  });
+
+  it("Farmer Portal shell", async () => {
+    seedPortalSession();
+    renderApp("/portal/dashboard");
+    await screen.findByRole("heading", { name: "Dashboard" });
     await expectNoViolations();
   });
 
