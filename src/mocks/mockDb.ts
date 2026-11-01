@@ -142,11 +142,74 @@ function seedDisbursements(farmers: MockFarmer[]): MockDisbursement[] {
   ];
 }
 
+// Farmer Portal data, keyed by the demo Farmer's mobile number. Fixed fake values: the mock never
+// computes anything about receipts or balances. JSON NUMBERS like the real backend (12.5, not "12.50").
+export interface MockReceipt {
+  intakeId: string;
+  volumeLiters: number;
+  lrClr: number;
+  fatPercent: number;
+  snfPercent: number;
+  accumulatedLedgerBalance: number;
+  deliveryTimestamp: string; // zone-less like the backend LocalDateTime, except one with "Z"
+}
+
+const RECEIPT_VOLUMES = [12.5, 11, 8.25, 15, 9.75, 10.5, 13];
+const RECEIPT_LRS = [28.5, 29, 30.25, 28];
+const RECEIPT_FATS = [4.2, 4, 4.35, 3.9, 4.1];
+const RECEIPT_SNFS = [8.5, 8.4, 8.65, 8];
+const RECEIPT_BALANCES = [12345.5, 12000, 11650.25, 11200, 10875.75, 10500];
+const RECEIPT_TIMES = ["06:52:12", "17:05:40", "06:48:03", "17:11:27"];
+
+// 43 receipts: more than two pages of 20 plus 3. Newest first.
+function seedReceipts(): MockReceipt[] {
+  return Array.from({ length: 43 }, (_unused, i) => ({
+    intakeId: `mock-intake-${i}`,
+    volumeLiters: RECEIPT_VOLUMES[i % RECEIPT_VOLUMES.length],
+    lrClr: RECEIPT_LRS[i % RECEIPT_LRS.length],
+    fatPercent: RECEIPT_FATS[i % RECEIPT_FATS.length],
+    snfPercent: RECEIPT_SNFS[i % RECEIPT_SNFS.length],
+    accumulatedLedgerBalance: RECEIPT_BALANCES[i % RECEIPT_BALANCES.length],
+    deliveryTimestamp:
+      i === 3
+        ? "2026-07-27T06:52:12Z"
+        : `${i < 28 ? "2026-07" : "2026-06"}-${String(28 - (i % 28)).padStart(2, "0")}T${RECEIPT_TIMES[i % RECEIPT_TIMES.length]}`,
+  }));
+}
+
+// The Farmer's own list carries farmerId and collectionCenterId; the UI never renders them.
+function seedPortalInquiries(): MockInquiry[] {
+  return [
+    {
+      inquiryId: "mock-portal-inquiry-2",
+      farmerId: "mock-portal-farmer-1",
+      collectionCenterId: MOCK_CENTER.collectionCenterId,
+      inquiryText: "Why was my balance lower last week?",
+      submissionTimestamp: "2026-07-29T09:15:00",
+      status: "OPEN",
+      replyText: null,
+      replyTimestamp: null,
+    },
+    {
+      inquiryId: "mock-portal-inquiry-1",
+      farmerId: "mock-portal-farmer-1",
+      collectionCenterId: MOCK_CENTER.collectionCenterId,
+      inquiryText: "Please check my receipt from 20 July.",
+      submissionTimestamp: "2026-07-21T08:00:00",
+      status: "REPLIED",
+      replyText: "We checked it.\nThe receipt is correct.",
+      replyTimestamp: "2026-07-22T10:30:00Z",
+    },
+  ];
+}
+
 export const db: {
   farmers: MockFarmer[];
   staff: MockStaff[];
   inquiries: MockInquiry[];
   disbursements: MockDisbursement[];
+  portalReceipts: Record<string, MockReceipt[]>;
+  portalInquiries: Record<string, MockInquiry[]>;
   /** Idempotency-Key -> what it created, so a replay returns the original record. */
   idempotency: Map<string, { fingerprint: string; disbursementId: string }>;
   /** How many Disbursement/Reversal records were created through the API (tests assert "exactly one"). */
@@ -158,6 +221,8 @@ export const db: {
   staff: [],
   inquiries: [],
   disbursements: [],
+  portalReceipts: {},
+  portalInquiries: {},
   idempotency: new Map(),
   createdCount: 0,
   dropNextResponse: false,
@@ -168,6 +233,8 @@ export function resetMockDb(): void {
   db.staff = seedStaff();
   db.inquiries = seedInquiries(db.farmers);
   db.disbursements = seedDisbursements(db.farmers);
+  db.portalReceipts = { "0771000001": seedReceipts(), "0771000002": [] };
+  db.portalInquiries = { "0771000001": seedPortalInquiries(), "0771000002": [] };
   db.idempotency = new Map();
   db.createdCount = 0;
   db.dropNextResponse = false;
