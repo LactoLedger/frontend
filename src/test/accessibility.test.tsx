@@ -5,6 +5,8 @@ import { disbursementId } from "../mocks/mockDb";
 import { MOCK_FARMERS } from "../mocks/handlers";
 import { farmerCache } from "../features/farmers/farmerCache";
 import { axeViolations } from "./axe";
+import { http, HttpResponse } from "msw";
+import { server } from "../mocks/server";
 import { renderApp, seedPortalSession, seedSession } from "./renderApp";
 
 // Automated checks with axe-core for common accessibility problems on every Staff view (REQ-NF-USAB).
@@ -102,7 +104,33 @@ describe("accessibility checks (axe-core) on each Staff view", () => {
   it("Farmer Portal shell", async () => {
     seedPortalSession();
     renderApp("/portal/dashboard");
-    await screen.findByRole("heading", { name: "Dashboard" });
+    await screen.findByRole("heading", { name: "Your dashboard" });
+    await expectNoViolations();
+  });
+
+  it("Farmer Portal dashboard: loaded", async () => {
+    seedPortalSession();
+    renderApp("/portal/dashboard");
+    await screen.findByRole("figure", { name: "Earned and paid per month" });
+    await expectNoViolations();
+  });
+
+  it("Farmer Portal dashboard: empty", async () => {
+    seedPortalSession(60 * 60 * 1000, "mock-farmer-token-2");
+    renderApp("/portal/dashboard");
+    await screen.findByText(/No deliveries yet/);
+    await expectNoViolations();
+  });
+
+  it("Farmer Portal dashboard: error", async () => {
+    server.use(
+      http.get("*/api/v1/portal/dashboard", () =>
+        HttpResponse.json({ success: false, error: "x" }, { status: 500 }),
+      ),
+    );
+    seedPortalSession();
+    renderApp("/portal/dashboard");
+    await screen.findByRole("button", { name: "Try again" });
     await expectNoViolations();
   });
 
