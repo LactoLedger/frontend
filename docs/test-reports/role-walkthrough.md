@@ -172,7 +172,7 @@ Severity order: financial-integrity > security/privacy > functional > cosmetic. 
 ## Gaps (required by the SRS, cannot be tested yet)
 
 - Backend not built: Intake pricing (NF, SNF, payout), Disbursement/Ledger, Proof of Payment storage, Reversal uniqueness, Inquiry reply and SMS, real authorization (every 403 here is a mock).
-- Farmer Portal (`/portal/*`) and Aggregator pages are placeholders; PORTAL.9 (reply visible in the Portal) is untestable.
+- The Farmer Portal (`/portal/*`) is tested in its own report: `docs/test-reports/portal-walkthrough.md`. The Aggregator page is still a placeholder.
 - My Profile is not a route in the current client.
 - Cross-center isolation can only be shown as "the client sends no center selector"; real isolation needs two centers on the backend.
 
