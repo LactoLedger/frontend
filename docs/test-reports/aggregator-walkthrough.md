@@ -21,6 +21,30 @@ Spec: `e2e/aggregator-walkthrough.spec.ts` (helpers: `e2e/aggregator.helpers.ts`
 | `npx playwright test --project=ui-audit` | 38 passed (the 2 Aggregator views ran at 360x640, 768x1024 and 1280x800; the other views at the first two) |
 | `npm run e2e` (all projects, one run) | 182 passed in 13.5 min: sw 6, ui-audit 38, roles 85, portal 29, aggregator 24. 0 failed, 0 flaky. |
 
+### Closing run, 2026-11-02 (steps run one at a time, nothing else on the test ports)
+
+| Command | Result |
+|---|---|
+| `npm run lint` | exit 0, no problems |
+| `npm run test:run` | exit 0: 88 files, 746 tests passed (159 s) |
+| `npm run build` | exit 0 |
+| `npm run check:dist` | exit 0: "no mock code, no MSW worker, no mock file in the precache" |
+| `npm run e2e` (separate run) | 182 passed in 12.5 min: sw 6, ui-audit 38, roles 85, portal 29, aggregator 24. 0 failed, 0 flaky. |
+| `npm run smoke:aggregate` with no environment | usage message, exit code 2 (as designed) |
+| `SMOKE_API_BASE=https://api.example.com ... node scripts/smoke-aggregate.mjs` | refused, exit code 2 (not localhost) |
+
+The earlier `npm run verify` of the previous session failed on one test and two further runs of the full suite on a memory-pressured machine failed on three load-sensitive Staff tests. See "Flaky tests found and fixed" below. Two earlier closing attempts were killed externally (exit 137) and are not counted.
+
+### Flaky tests found and fixed
+
+Full-suite runs on this machine (about 2 GB of 16 GB free, Chrome and an IDE analyzer running) took 206 s instead of about 150 s, and these Staff tests failed in them, passing when run alone:
+
+- `AuthProvider.grace ... a 401 while limited sets canSignInAgain`: the test mocks the offline grace window to 1000 ms of REAL time, so a slow run let the grace timer legitimately end the session mid-test. Fix: the mock window is now a getter and this test (which is about the 401, not the timer) widens it; reset after every test. The tests that observe the timer still use 1000 ms.
+- `IntakeForm ... restores typed values after the session expires while typing`: the session expired 2.5 s of real time after seeding, racing the typing. Fix: a fake clock (`shouldAdvanceTime`) and an explicit advance after the values are typed; the assertions are unchanged (one more added: the typed Fat % is present before the expiry).
+- `QueueBadgeLink ... links to /intake/new#saved-intakes`: failed to find the badge link within the 4 s async query limit under load. No wall-clock coupling was found in the test, so it was NOT changed. It passed 3 of 3 runs alone and in the closing full run. If it fails again under load, it needs a look at the queue badge's loading path.
+
+Each of the three files passed 3 times in a row alone after the fixes (33 tests per run) and inside the closing full run.
+
 | Area | PASS | FAIL |
 |---|---|---|
 | A Login and session | 11 | 0 |
@@ -51,12 +75,10 @@ Spec: `e2e/aggregator-walkthrough.spec.ts` (helpers: `e2e/aggregator.helpers.ts`
 - Screen readers, real phones and tablets, and manual colour contrast review.
 - Chromium only: no Firefox or Safari.
 
-## Manual real-backend smoke checklist (all steps: not run)
+## Real-backend smoke (NOT run)
 
-1. Create a fake Aggregator row in a LOCAL database only (TBD-18: no provisioning exists). Never in a shared or production database. Not run.
-2. Set `VITE_API_BASE_URL` to the local backend and start the app with `npm run dev`. Not run.
-3. Sign in at `/aggregator/login` and open the dashboard. Not run.
-4. Compare the three KPI values (total volume, payout earned, disbursed) with a SQL `SUM` over the same period. Not run.
-5. Confirm a Staff token gets 403 on `/api/v1/aggregate/*`. Not run.
-6. Confirm the Aggregator token gets 403 on `/api/v1/farmers`. Not run.
-7. Compare a Center with no Intakes: both averages show an en dash. Not run.
+A reusable script, `npm run smoke:aggregate` (`scripts/smoke-aggregate.mjs`, helpers unit tested in `src/scripts/smokeAggregate.REQ-FUNC-AUTH.4.test.ts`), covers the real-backend checks. It is not part of `npm run verify`. It refuses to run unless the API host is localhost, 127.0.0.1 or [::1], and it never prints tokens, passwords or response bodies.
+
+1. Create a fake Aggregator row in a LOCAL database only (TBD-18: no provisioning exists): a row in `aggregator_management_official` with a bcrypt hash made locally. Never commit it, never use a shared or production database. **Not run.**
+2. Start the local backend, then set `SMOKE_API_BASE`, `SMOKE_AGG_USER`, `SMOKE_AGG_PASS` (and optionally `SMOKE_STAFF_USER`, `SMOKE_STAFF_PASS`) in the shell. **Not run.**
+3. Run `npm run smoke:aggregate`. It checks: login (200, role, token, expiresAt; wrong password 401); the three aggregate GETs (contract shape, JSON numbers, the same Centers in the same order, no Farmer, Intake, Disbursement, Ledger or Staff key); validation 400s; no or garbage token 401; the boundary (the Aggregator token on `GET /api/v1/farmers`, `GET /api/v1/inquiries` and `POST /api/v1/intakes` must be 403); the Staff token on the aggregate routes (403); and it prints the three KPI totals to compare with a SQL SUM. **Not run: no Aggregator credentials exist and none were invented.**
