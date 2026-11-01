@@ -134,6 +134,36 @@ describe("accessibility checks (axe-core) on each Staff view", () => {
     await expectNoViolations();
   });
 
+  it("Farmer Portal receipts: loaded", async () => {
+    seedPortalSession();
+    renderApp("/portal/receipts");
+    await screen.findByText("Page 1 of 3");
+    await expectNoViolations();
+  });
+
+  it("Farmer Portal receipts: empty", async () => {
+    seedPortalSession(60 * 60 * 1000, "mock-farmer-token-2");
+    renderApp("/portal/receipts");
+    await screen.findByText(/You have no receipts yet/);
+    await expectNoViolations();
+  });
+
+  it("Farmer Portal inquiries: replied and open Inquiries", async () => {
+    seedPortalSession();
+    renderApp("/portal/inquiries");
+    await screen.findByText("Please check my receipt from 20 July.");
+    await expectNoViolations();
+  });
+
+  it("Farmer Portal inquiries: validation error showing", async () => {
+    const user = userEvent.setup();
+    seedPortalSession();
+    renderApp("/portal/inquiries");
+    await user.click(await screen.findByRole("button", { name: "Send Inquiry" }));
+    await screen.findByText("Write your question first.");
+    await expectNoViolations();
+  });
+
   it("/403", async () => {
     renderApp("/403");
     await screen.findByRole("heading", { name: "Access denied" });
