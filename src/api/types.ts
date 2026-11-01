@@ -108,7 +108,7 @@ export interface NewStaffAccountBody {
   role: StaffAccountRole
 }
 
-// ASSUMED contract (not in the SRS, backend controller not built), see docs/api-assumptions.md.
+// SRS 4.3.4 Inquiry record (backend InquiryController built). `status` values are TBD-17: never used for logic.
 export interface Inquiry {
   inquiryId: string
   farmerId: string
