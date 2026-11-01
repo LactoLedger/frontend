@@ -69,6 +69,7 @@ One page, all five stages. Each row says what the frontend ASSUMES, the file tha
 6. **Currency label (row 20).** Today: no currency symbol anywhere. If a symbol is required, one constant and the table headings change.
 7. **TBD-35, dashboard assumptions.** Today: UTC months, simple average, default 6 months, no `months` sent. If they differ, the footnote and the chart labels are wrong.
 8. **The Farmer's own lists carry `farmerId` and `collectionCenterId` (P13).** Today: the UI never renders them. If the backend omits them for the Farmer, nothing breaks (the UI does not read them).
+9. **Scope: the Farmer's own profile view (REQ-FUNC-PORTAL.3).** Today: not built and not in the Farmer Portal task. The backend `GET /api/v1/portal/profile` exists (SRS 4.3.4) and SRS Appendix E.9 describes `/portal/profile`, but the SRS section 4.1 route table does not list that route. If it is required, a view, a route and a nav item are missing; if not, E.9 or the route table should be aligned.
 
 
 | # | Item | Assumed / decided | Where | Owner decision needed |
