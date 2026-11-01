@@ -1,7 +1,7 @@
 /// <reference types="node" />
-import { readdirSync, readFileSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { findViolations as scan, sourceFiles, stripNoise } from "../../test/ledgerScan";
 
 // REQ-FUNC-LEDGER.3/.4: the backend enforces the Ledger; the client never does ledger arithmetic.
 // This scans the Disbursement feature and the API layer for any numeric operation on an amount or
@@ -9,41 +9,6 @@ import { describe, expect, it } from "vitest";
 
 const ROOTS = ["src/features/disbursements", "src/api"];
 const ALLOWED_NUMBER_CONVERSION = { file: "disbursementValidation.ts", occurrences: 1 };
-
-function sourceFiles(dir: string): string[] {
-  return readdirSync(dir).flatMap((name) => {
-    const path = join(dir, name);
-    if (statSync(path).isDirectory()) return sourceFiles(path);
-    const isSource = /\.(ts|tsx)$/.test(name);
-    const isTestFile = /\.test\.|testUtils/.test(name);
-    return isSource && !isTestFile ? [path] : [];
-  });
-}
-
-// Removes comments and string/template literal contents so words in prose cannot trigger a match.
-export function stripNoise(code: string): string {
-  return code
-    .replace(/\/\*[\s\S]*?\*\//g, " ")
-    .replace(/(^|[^:])\/\/.*$/gm, "$1")
-    .replace(/`(?:\\.|[^`\\])*`/g, "``")
-    .replace(/"(?:\\.|[^"\\\n])*"/g, '""')
-    .replace(/'(?:\\.|[^'\\\n])*'/g, "''");
-}
-
-const NAME = String.raw`\w*(?:amount|balance)\w*`;
-const FORBIDDEN: [string, RegExp][] = [
-  ["parseFloat/parseInt", /\b(?:parseFloat|parseInt)\b/],
-  ["Number.parseFloat/Number.parseInt", /\bNumber\.parse(?:Float|Int)\b/],
-  ["Number() or unary plus applied to an amount or balance", new RegExp(String.raw`\bNumber\(\s*[^)]*${NAME}|(?<![\w)\]])\+\s*${NAME}`, "i")],
-  ["arithmetic after an amount or balance", new RegExp(String.raw`\b${NAME}\s*(?:[-+*/%]|\*\*)=?\s*[\w(]`, "i")],
-  ["arithmetic before an amount or balance", new RegExp(String.raw`[\w)\]]\s*(?:[-+*/%]|\*\*)\s*${NAME}\b`, "i")],
-  ["increment/decrement of an amount or balance", new RegExp(String.raw`${NAME}\s*(?:\+\+|--)|(?:\+\+|--)\s*${NAME}`, "i")],
-  // Spaces on both sides tell a comparison from a generic such as request<FarmerBalance>.
-  ["comparison with an amount or balance", new RegExp(String.raw`\b${NAME}\s+(?:<=|>=|<|>)\s+[\w(]|[\w)]\s+(?:<=|>=|<|>)\s+${NAME}\b`, "i")],
-  ["Math on an amount or balance", new RegExp(String.raw`Math\.\w+\([^)]*${NAME}`, "i")],
-  ["rounding or formatting an amount or balance", new RegExp(String.raw`${NAME}\)?\s*\.\s*(?:toFixed|toPrecision|toLocaleString)\b|Intl\.NumberFormat`, "i")],
-  ["compareDecimal on a balance", /compareDecimal\([^)]*balance/i],
-];
 
 // toDisbursementRequest is the one allowed place where the amount text becomes a number; its body
 // is checked separately below, so it is cut out of the general scan.
@@ -55,8 +20,7 @@ function withoutAllowedConversion(code: string): string {
 }
 
 export function findViolations(code: string): string[] {
-  const clean = stripNoise(withoutAllowedConversion(code));
-  return FORBIDDEN.filter(([, pattern]) => pattern.test(clean)).map(([label]) => label);
+  return scan(withoutAllowedConversion(code));
 }
 
 describe("ledger discipline (REQ-FUNC-LEDGER.3, .4; Invariants 4 and 10)", () => {
