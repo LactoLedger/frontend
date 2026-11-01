@@ -1,5 +1,7 @@
 import { render } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
+import AggregatorAuthProvider from '../auth/AggregatorAuthProvider'
+import { setAggregatorSession } from '../auth/aggregatorSession'
 import AuthProvider from '../auth/AuthProvider'
 import PortalAuthProvider from '../auth/PortalAuthProvider'
 import { setPortalSession } from '../auth/portalSession'
@@ -34,6 +36,14 @@ export function seedPortalSession(expiresInMs = 60 * 60 * 1000, token = 'mock-fa
   })
 }
 
+// In-memory aggregator session: nothing is written to any storage.
+export function seedAggregatorSession(expiresInMs = 60 * 60 * 1000, token = 'mock-aggregator-token') {
+  setAggregatorSession({
+    token,
+    expiresAt: new Date(Date.now() + expiresInMs).toISOString(),
+  })
+}
+
 export { currentLocation } from './locationState'
 
 export function renderApp(path: string) {
@@ -42,7 +52,9 @@ export function renderApp(path: string) {
       <LocationSpy />
       <AuthProvider>
         <PortalAuthProvider>
-          <AppRoutes />
+          <AggregatorAuthProvider>
+            <AppRoutes />
+          </AggregatorAuthProvider>
         </PortalAuthProvider>
       </AuthProvider>
     </MemoryRouter>,
