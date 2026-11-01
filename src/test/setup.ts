@@ -5,6 +5,7 @@ import '@testing-library/jest-dom/vitest'
 import { cleanup, configure } from '@testing-library/react'
 import { IDBFactory } from 'fake-indexeddb'
 import { afterAll, afterEach, beforeAll, vi } from 'vitest'
+import { clearPortalSession } from '../auth/portalSession'
 import { tokenStore } from '../auth/tokenStore'
 import { armDrafts, clearDraft } from '../features/intake/intakeDraft'
 import { resetRunnerForTests } from '../features/intake/queue/queueRunner'
@@ -45,6 +46,7 @@ beforeAll(() => server.listen({ onUnhandledRequest: 'error' }))
 afterEach(async () => {
   cleanup()
   await tokenStore.clearAuth()
+  clearPortalSession()
   server.resetHandlers()
   resetMockDb()
   clearDraft()
