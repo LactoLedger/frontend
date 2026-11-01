@@ -2,8 +2,8 @@
 export default function PortalReceiptsPage() {
   return (
     <main>
-      <h1>Farmer Portal Receipts</h1>
-      <p>Placeholder: implemented in a later Epic</p>
+      <h1 className="page-title">Receipts</h1>
+      <p>Your SMS Receipt history will appear here. Coming soon.</p>
     </main>
   )
 }
