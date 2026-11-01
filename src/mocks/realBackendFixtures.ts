@@ -1,0 +1,11 @@
+// Real responses of the built backend for the three aggregate GETs (fake data only, period June 2019,
+// limit 100). Kept VERBATIM as strings: the backend sends BigDecimal as JSON numbers, so JSON.parse turns
+// 43.50 into 43.5 and 0.00 into 0, exactly like fetch's response.json() does. Used by tests only.
+export const REAL_VOLUME_BODY =
+  '{"success":true,"data":{"period":{"from":"2019-06-01","to":"2019-06-30"},"totalVolumeLiters":43.50,"centers":[{"collectionCenterId":"fcf2e591-541f-4282-98f0-98bd27359f20","name":"Aaa Alpha 2019","region":"North","totalVolumeLiters":30.50},{"collectionCenterId":"86ce576a-0df4-4d86-a0df-6c4ae467c3a5","name":"Aab Beta 2019","region":"South","totalVolumeLiters":13.00},{"collectionCenterId":"c085d7da-86aa-4f6d-bb66-022eb26dd098","name":"Aac Gamma 2019","region":"East","totalVolumeLiters":0.00}]},"error":null,"meta":{"total":3,"page":1,"limit":100,"totalPages":1}}'
+
+export const REAL_QUALITY_BODY =
+  '{"success":true,"data":{"period":{"from":"2019-06-01","to":"2019-06-30"},"averageFatPercent":3.90,"averageSnfPercent":8.11,"centers":[{"collectionCenterId":"fcf2e591-541f-4282-98f0-98bd27359f20","name":"Aaa Alpha 2019","region":"North","averageFatPercent":4.03,"averageSnfPercent":8.08},{"collectionCenterId":"86ce576a-0df4-4d86-a0df-6c4ae467c3a5","name":"Aab Beta 2019","region":"South","averageFatPercent":3.78,"averageSnfPercent":8.15},{"collectionCenterId":"c085d7da-86aa-4f6d-bb66-022eb26dd098","name":"Aac Gamma 2019","region":"East","averageFatPercent":null,"averageSnfPercent":null}]},"error":null,"meta":{"total":3,"page":1,"limit":100,"totalPages":1}}'
+
+export const REAL_PAYOUTS_BODY =
+  '{"success":true,"data":{"period":{"from":"2019-06-01","to":"2019-06-30"},"earnedAmount":4351.30,"paidAmount":850.65,"reversedAmount":200.00,"centers":[{"collectionCenterId":"fcf2e591-541f-4282-98f0-98bd27359f20","name":"Aaa Alpha 2019","region":"North","earnedAmount":3050.55,"paidAmount":800.10,"reversedAmount":200.00},{"collectionCenterId":"86ce576a-0df4-4d86-a0df-6c4ae467c3a5","name":"Aab Beta 2019","region":"South","earnedAmount":1300.75,"paidAmount":50.55,"reversedAmount":0.00},{"collectionCenterId":"c085d7da-86aa-4f6d-bb66-022eb26dd098","name":"Aac Gamma 2019","region":"East","earnedAmount":0.00,"paidAmount":0.00,"reversedAmount":0.00}]},"error":null,"meta":{"total":3,"page":1,"limit":100,"totalPages":1}}'
