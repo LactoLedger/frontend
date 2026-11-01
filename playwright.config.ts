@@ -3,7 +3,7 @@ import { defineConfig, devices } from '@playwright/test'
 const CI = Boolean(process.env.CI)
 const APP = 'http://localhost:4173' // build + vite preview + stub API (scripts/e2e-servers.mjs)
 const MOCK = 'http://localhost:5174' // vite dev in MSW mock mode (scripts/dev-mock.mjs)
-const MOCK_SHORT = 'http://localhost:5175' // same, with a 10 second mock session (role-walkthrough and portal-walkthrough expiry tests only)
+const MOCK_SHORT = 'http://localhost:5175' // same, with a 10 second mock session (role, portal and aggregator walkthrough expiry tests only)
 
 // The stub API keeps state in memory and is shared by every `sw` test: one worker, tests in order.
 export default defineConfig({
@@ -43,6 +43,13 @@ export default defineConfig({
       // The time zone is fixed so a missing UTC conversion shows up as a 5.5 hour error.
       name: 'portal',
       testMatch: /portal-walkthrough\.spec\.ts/,
+      use: { ...devices['Desktop Chrome'], baseURL: MOCK, serviceWorkers: 'allow', timezoneId: 'Asia/Colombo', locale: 'en-GB' },
+    },
+    {
+      // Aggregator Management walkthrough against MSW mocks (no Aggregator can be provisioned yet, TBD-18).
+      // The time zone is fixed so a missing UTC conversion shows up as a 5.5 hour error.
+      name: 'aggregator',
+      testMatch: /aggregator-walkthrough\.spec\.ts/,
       use: { ...devices['Desktop Chrome'], baseURL: MOCK, serviceWorkers: 'allow', timezoneId: 'Asia/Colombo', locale: 'en-GB' },
     },
   ],
