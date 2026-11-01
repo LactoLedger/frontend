@@ -12,8 +12,15 @@ import AuthProvider from './AuthProvider'
 import { tokenStore } from './tokenStore'
 import { useAuth } from './useAuth'
 
-// Grace window shortened so the "grace ends" timer can be observed.
-vi.mock('../config/session', () => ({ OFFLINE_GRACE_MS: 1000 }))
+// Grace window shortened so the "grace ends" timer can be observed. It is a getter so a test that does NOT
+// observe that timer can widen it: with a real 1 s window, a slow machine let the timer end the session in the
+// middle of such a test (wall-clock race). `grace.ms` is reset to 1000 after every test.
+const grace = vi.hoisted(() => ({ ms: 1000 }))
+vi.mock('../config/session', () => ({
+  get OFFLINE_GRACE_MS() {
+    return grace.ms
+  },
+}))
 
 function setOnline(value: boolean) {
   Object.defineProperty(navigator, 'onLine', { configurable: true, value })
@@ -21,7 +28,10 @@ function setOnline(value: boolean) {
     window.dispatchEvent(new Event(value ? 'online' : 'offline'))
   })
 }
-afterEach(() => setOnline(true))
+afterEach(() => {
+  grace.ms = 1000
+  setOnline(true)
+})
 
 const CACHED_FARMER = { farmerId: 'f1', mobileNumber: '0771234567', registrationComplete: true }
 
@@ -150,6 +160,7 @@ describe('AuthProvider offline grace mode (REQ-FUNC-AUTH.5, TBD-06)', () => {
   })
 
   it('a 401 while limited sets canSignInAgain and keeps the session and the Farmer cache', async () => {
+    grace.ms = 60 * 60 * 1000 // this test is about the 401, not the grace timer: the window must not end under load
     server.use(
       http.get('*/api/v1/farmers', () =>
         HttpResponse.json({ success: false, error: 'Invalid or expired authentication token' }, { status: 401 }),
