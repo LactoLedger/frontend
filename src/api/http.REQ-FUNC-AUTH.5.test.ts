@@ -144,4 +144,18 @@ describe("http client (REQ-FUNC-AUTH.5)", () => {
     );
     expect(handler).not.toHaveBeenCalled();
   });
+
+  it("calls a per-call onUnauthorized instead of the global one (REQ-FUNC-PORTAL.10)", async () => {
+    const global = vi.fn();
+    const perCall = vi.fn();
+    onUnauthorized(global);
+    server.use(
+      http.get(URL_PATH, () =>
+        HttpResponse.json({ success: false, error: "x" }, { status: 401 }),
+      ),
+    );
+    await failure(request("/api/v1/thing", { onUnauthorized: perCall }));
+    expect(perCall).toHaveBeenCalledTimes(1);
+    expect(global).not.toHaveBeenCalled();
+  });
 });
