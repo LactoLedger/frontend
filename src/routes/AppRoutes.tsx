@@ -1,7 +1,9 @@
 import { Navigate, Route, Routes } from 'react-router-dom'
+import AggregatorShell from '../components/shell/AggregatorShell'
 import PortalShell from '../components/shell/PortalShell'
 import StaffShell from '../components/shell/StaffShell'
 import AggregatorDashboardPage from '../pages/aggregator/AggregatorDashboardPage'
+import AggregatorLoginPage from '../pages/aggregator/AggregatorLoginPage'
 import PortalDashboardPage from '../pages/portal/PortalDashboardPage'
 import PortalInquiriesPage from '../pages/portal/PortalInquiriesPage'
 import PortalLoginPage from '../pages/portal/PortalLoginPage'
@@ -14,10 +16,11 @@ import FarmersPage from '../pages/staff/FarmersPage'
 import InquiriesPage from '../pages/staff/InquiriesPage'
 import LoginPage from '../pages/staff/LoginPage'
 import NewIntakePage from '../pages/staff/NewIntakePage'
+import RequireAggregatorSession from './RequireAggregatorSession'
 import RequirePortalSession from './RequirePortalSession'
 import RequireStaffSession from './RequireStaffSession'
 
-// Route table, mirrors SRS §4.1. Guards on the Staff/Admin and Farmer Portal routes are UX only; the backend enforces authorization.
+// Route table, mirrors SRS §4.1. Guards on the Staff/Admin, Farmer Portal and Aggregator routes are UX only; the backend enforces authorization.
 export default function AppRoutes() {
   return (
     <Routes>
@@ -49,7 +52,14 @@ export default function AppRoutes() {
       </Route>
 
       {/* Aggregator Management */}
-      <Route path="/aggregator/dashboard" element={<AggregatorDashboardPage />} />
+      <Route path="/aggregator/login" element={<AggregatorLoginPage />} />
+      {/* Assumption: "/aggregator" and "/aggregator/login" are not in SRS §4.1 (added like /portal) */}
+      <Route path="/aggregator" element={<Navigate to="/aggregator/dashboard" replace />} />
+      <Route element={<RequireAggregatorSession />}>
+        <Route element={<AggregatorShell />}>
+          <Route path="/aggregator/dashboard" element={<AggregatorDashboardPage />} />
+        </Route>
+      </Route>
 
       {/* All surfaces */}
       <Route path="/403" element={<ForbiddenPage />} />
