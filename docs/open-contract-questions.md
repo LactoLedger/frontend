@@ -59,6 +59,18 @@ One page, all five stages. Each row says what the frontend ASSUMES, the file tha
 
 ## D. Farmer Portal (Prompt 1)
 
+**Owner decisions before the pilot** (none is decided here; "today" is what the frontend does now):
+
+1. **TBD-20, credential issuance.** Today: nothing sets Farmer Portal credentials, so no real Farmer can sign in and everything was tested against mocks. If unanswered, the Farmer Portal cannot go live at all.
+2. **TBD-06, token lifetime vs the in-memory session.** Today: the session ends at the `expiresAt` the server sends (60 minutes placeholder) or on reload. If the lifetime is much shorter, Farmers sign in often; if much longer, a longer-lived token sits in page memory.
+3. **TBD-19, no lockout.** Today: the UI claims none and shows one combined failure message. If lockout is added, the message and the 401 handling may need a distinct case (which would weaken the anti-enumeration of ADR-0004 F4).
+4. **Timestamp wire format (P8).** Today: the portal reads a zone-less timestamp as UTC; the Staff screens read it as local time. If the backend sends a zone, nothing changes for the portal and Staff become correct; if it keeps omitting it, Staff screens can be off by 5.5 hours.
+5. **Install and `start_url` (P12).** Today: no install button, a "nothing to install" note. If Farmers should install the app, a portal `start_url` (manifest change) is needed first or the icon opens the Staff login.
+6. **Currency label (row 20).** Today: no currency symbol anywhere. If a symbol is required, one constant and the table headings change.
+7. **TBD-35, dashboard assumptions.** Today: UTC months, simple average, default 6 months, no `months` sent. If they differ, the footnote and the chart labels are wrong.
+8. **The Farmer's own lists carry `farmerId` and `collectionCenterId` (P13).** Today: the UI never renders them. If the backend omits them for the Farmer, nothing breaks (the UI does not read them).
+
+
 | # | Item | Assumed / decided | Where | Owner decision needed |
 |---|---|---|---|---|
 | P1 | Identical 401 on portal login (D2) | By design (ADR-0004 F4/F6, anti-enumeration) the backend gives the same 401 for an unknown number, a wrong password, a FEATURE_PHONE Farmer and a SMARTPHONE Farmer without portal credentials. The client shows ONE combined message ("We could not sign you in. ... please contact your Collection Center."). The original "not smartphone-enabled" Gherkin message cannot be met without weakening anti-enumeration | `src/pages/portal/PortalLoginPage.tsx` | None, unless the owner wants to relax anti-enumeration (not recommended) |
