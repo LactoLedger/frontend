@@ -1,6 +1,6 @@
 # LactoLedger (frontend)
 
-React PWA with three client surfaces: the Staff/Admin app (Milk Intake Records, Farmers, Collection Centers, Disbursements, Inquiries), the Farmer Portal, and the Aggregator dashboard (Aggregator Management). All five build stages are done for the Staff/Admin app (see Stages). The Farmer Portal (login, dashboard, receipts, Inquiries) is built and tested against MSW mocks; real Farmer login is blocked by TBD-20 (nothing sets Farmer Portal credentials yet). The Aggregator dashboard is still a placeholder (out of scope so far).
+React PWA with three client surfaces: the Staff/Admin app (Milk Intake Records, Farmers, Collection Centers, Disbursements, Inquiries), the Farmer Portal, and the Aggregator dashboard (Aggregator Management). All five build stages are done for the Staff/Admin app (see Stages). The Farmer Portal (login, dashboard, receipts, Inquiries) is built and tested against MSW mocks; real Farmer login is blocked by TBD-20 (nothing sets Farmer Portal credentials yet). The Aggregator dashboard (login, session, guard, read-only network overview) is built and tested against MSW mocks and real-backend response fixtures; a real Aggregator login is blocked by TBD-18 (no way to provision an Aggregator).
 
 Final-year academic project, ESOFT Metro Campus / London Metropolitan University
 
@@ -195,7 +195,7 @@ When the browser offers to install the app, Staff see "Install LactoLedger on th
 
 ```
 npm run e2e:install     # once: downloads Chromium only
-npm run e2e             # runs all four projects below
+npm run e2e             # runs all five projects below
 npm run verify:all      # npm run verify, then npm run e2e
 ```
 
@@ -204,7 +204,8 @@ npm run verify:all      # npm run verify, then npm run e2e
 - Project `sw` (`e2e/sw.spec.ts`; build + preview + stub, real Service Worker): offline reload from the precache and 3 Intakes sent exactly once; lost responses; a real Background Sync event dispatched with the DevTools Protocol while the app is closed; offline grace mode; logout with pending Intakes; the input count for one Intake (printed in the output).
 - Project `roles` (`e2e/role-walkthrough.spec.ts`; mock mode): every Staff/Admin function as demo-admin and demo-staff. Report: `docs/test-reports/role-walkthrough.md`.
 - Project `portal` (`e2e/portal-walkthrough.spec.ts`; mock mode, browser time zone fixed to Asia/Colombo): the Farmer Portal end to end. Report: `docs/test-reports/portal-walkthrough.md`.
-- Project `ui-audit` (`e2e/ui-audit.spec.ts`; mock mode): every Staff view and every Farmer Portal view at 360 x 640 and 768 x 1024: 44 x 44 px targets, no horizontal scrolling, axe-core with colour-contrast enabled. No WCAG level is claimed (TBD-12).
+- Project `aggregator` (`e2e/aggregator-walkthrough.spec.ts`; mock mode, browser time zone fixed to Asia/Colombo): Aggregator Management end to end: login and session, dashboard values, period and time zone, the strict read-only guard in a real layout engine, failure and offline. Report: `docs/test-reports/aggregator-walkthrough.md`.
+- Project `ui-audit` (`e2e/ui-audit.spec.ts`; mock mode): every Staff view and every Farmer Portal view at 360 x 640 and 768 x 1024, and the Aggregator views also at 1280 x 800: 44 x 44 px targets, no horizontal scrolling, axe-core with colour-contrast enabled. No WCAG level is claimed (TBD-12).
 - The stub API accepts `POST /__stub/config` (`{ dropFirstResponse, sessionSeconds }`), `GET /__stub/intakes` and `POST /__stub/reset`, so tests need no restart.
 
 ## Stages
