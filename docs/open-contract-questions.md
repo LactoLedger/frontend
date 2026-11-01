@@ -106,3 +106,8 @@ One page, all five stages. Each row says what the frontend ASSUMES, the file tha
 8. **Period presets and the meaning of "Last 3 months".** The dashboard offers "This month", "Last month" and "Last 3 months (including this month)" (UTC days). Decision needed: are these the right presets, and does "Last 3 months" include the current month?
 9. **Region grouping.** Wanted or not? It would need a backend endpoint; the client will not sum Centers by region.
 10. **Small-cohort disclosure (TBD-38 e).** Open, see item 6: the per-Center table can single out a Center with very few Farmers.
+
+### Proposed backend documentation edits (for the owner; the backend repo is not edited from here)
+
+11. **Add a route row to SRS section 4.1** (answers item 5): `Authentication View (Aggregator Management) | /aggregator/login | Aggregator Management | Login form issuing a JWT for the read-only aggregate scope, per REQ-FUNC-AUTH.4. (The route /aggregator redirects to /aggregator/dashboard.)`
+12. **Add one sentence to knowledge_base.md under Aggregator Management:** "Aggregate means grouped by Collection Center; a Disbursement is counted in its Farmer's Collection Center (ADR-0016 D7)." (This matches item 1 d: a future Farmer transfer would move past Disbursements to the new Center.)
