@@ -30,16 +30,16 @@ export default function CollectionCentersPage() {
           Your Collection Center
         </h2>
         {center ? (
-          <dl className="grid grid-cols-[auto_1fr] gap-x-4">
+          <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4">
             <dt className="font-medium">Name</dt>
-            <dd>{center.name}</dd>
+            <dd className="min-w-0 [overflow-wrap:anywhere]">{center.name}</dd>
             <dt className="font-medium">Region</dt>
-            <dd>{center.region}</dd>
+            <dd className="min-w-0 [overflow-wrap:anywhere]">{center.region}</dd>
           </dl>
         ) : (
-          <div className="flex flex-wrap items-center gap-3">
-            <p>Collection Center not loaded yet{centerNotice ? `: ${centerNotice}` : ""}</p>
-            <button type="button" className="btn btn-secondary" onClick={() => void refreshCenter()}>
+          <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+            <p className="min-w-0 break-words">Collection Center not loaded yet{centerNotice ? `: ${centerNotice}` : ""}</p>
+            <button type="button" className="btn btn-secondary w-full sm:w-auto" onClick={() => void refreshCenter()}>
               Try again
             </button>
           </div>
@@ -52,7 +52,7 @@ export default function CollectionCentersPage() {
 
       {isAdmin ? (
         center && (
-          <div className="space-y-6">
+          <div className="grid grid-cols-1 gap-6 xl:grid-cols-2 xl:items-start">
             <CreateStaffForm centerId={center.collectionCenterId} onCreated={() => setVersion((v) => v + 1)} />
             <CreateCenterForm />
           </div>
