@@ -125,8 +125,8 @@ export default function IntakeForm() {
 
   function selectFarmer(farmer: IntakeFormValues['farmer']) {
     setValues((current) => ({ ...current, farmer }))
-    setError('farmer', null)
     if (farmer) volumeRef.current?.focus()
+    setError('farmer', null) // after focus(): the combobox onBlur fires synchronously with the stale (null) Farmer and would set the error again
   }
 
   async function handleSubmit(event: FormEvent) {
