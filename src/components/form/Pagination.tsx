@@ -10,6 +10,8 @@ interface PaginationProps {
   onPageChange: (page: number) => void;
   onLimitChange: (limit: number) => void;
   disabled?: boolean;
+  /** Page sizes offered in the selector (default PAGE_SIZES, so other screens are unchanged). */
+  pageSizes?: readonly number[];
 }
 
 export default function Pagination({
@@ -18,6 +20,7 @@ export default function Pagination({
   onPageChange,
   onLimitChange,
   disabled,
+  pageSizes = PAGE_SIZES,
 }: PaginationProps) {
   const id = useId();
   const page = meta?.page ?? 1;
@@ -56,7 +59,7 @@ export default function Pagination({
           disabled={disabled}
           onChange={(event) => onLimitChange(Number(event.target.value))}
         >
-          {PAGE_SIZES.map((size) => (
+          {pageSizes.map((size) => (
             <option key={size} value={size}>
               {size}
             </option>

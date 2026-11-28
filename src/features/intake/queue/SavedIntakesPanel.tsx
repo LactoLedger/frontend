@@ -2,15 +2,11 @@ import { useEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { useAuth } from '../../../auth/useAuth'
 import { isStoragePersisted } from './queueStore'
+import Pagination from '../../../components/form/Pagination'
+import SavedIntakeCard from './SavedIntakeCard'
+import { SAVED_INTAKE_DEFAULT_PAGE_SIZE, SAVED_INTAKE_PAGE_SIZES, pageSavedIntakes } from './savedIntakesPaging'
 import type { QueuedIntake } from './queueTypes'
 import { useIntakeQueue } from './useIntakeQueue'
-
-const STATUS_LABEL = {
-  pending: 'Waiting to send',
-  syncing: 'Sending…',
-  synced: 'Sent',
-  failed: 'Needs attention',
-} as const
 
 // Below the form on /intake/new. Discard is the ONLY deletion path and needs confirmation.
 export default function SavedIntakesPanel() {
@@ -20,6 +16,8 @@ export default function SavedIntakesPanel() {
   const centerId = center?.collectionCenterId ?? null
   const { hash } = useLocation()
   const sectionRef = useRef<HTMLElement | null>(null)
+  const [requestedPage, setRequestedPage] = useState(1)
+  const [limit, setLimit] = useState<number>(SAVED_INTAKE_DEFAULT_PAGE_SIZE)
 
   // The header badge links here: scroll to the panel and move focus into it.
   useEffect(() => {
@@ -45,7 +43,14 @@ export default function SavedIntakesPanel() {
     if (ok) void discard(record.idempotencyKey)
   }
 
-  const rows = [...records].reverse()
+  // The shown page is derived (clamped) from the request, so a shrinking list never leaves an empty page.
+  const { items, meta } = pageSavedIntakes(records, requestedPage, limit)
+  const showControls = meta.total > SAVED_INTAKE_PAGE_SIZES[0]
+
+  function changeLimit(next: number) {
+    setLimit(next)
+    setRequestedPage(1)
+  }
 
   return (
     <section
@@ -70,48 +75,29 @@ export default function SavedIntakesPanel() {
           )}
         </div>
       )}
-      {rows.length === 0 ? (
+      {meta.total === 0 ? (
         <p className="text-secondary">No saved Intakes yet.</p>
       ) : (
         <ul className="space-y-2">
-          {rows.map((record) => {
-            const held = centerId !== null && record.collectionCenterId !== centerId && record.status !== 'synced'
-            return (
-              <li key={record.idempotencyKey} className="space-y-1 rounded-md border border-border bg-white p-3">
-                <p className="font-medium">
-                  Farmer …{record.farmerLabel} · {record.volumeLiters} L
-                </p>
-                <p className="text-sm text-secondary">
-                  Recorded {new Date(record.recordedAt).toLocaleString()}
-                </p>
-                {held ? (
-                  <p>Belongs to another Collection Center. Sign in with that account to send it.</p>
-                ) : (
-                  <p>
-                    <span className="font-medium">{STATUS_LABEL[record.status]}</span>
-                    {record.status === 'failed' && record.lastError && <> · {record.lastError.message}</>}
-                  </p>
-                )}
-                {record.status === 'synced' && record.result && (
-                  <p className="text-sm">
-                    Calculated by the server: NF {String(record.result.nf)}, SNF {String(record.result.snf)}, Payout
-                    amount {String(record.result.payoutAmount)}
-                  </p>
-                )}
-                {record.status === 'failed' && !held && (
-                  <div className="flex flex-wrap gap-2">
-                    <button type="button" className="btn btn-secondary w-full sm:w-auto" onClick={() => void retry(record.idempotencyKey)}>
-                      Try again
-                    </button>
-                    <button type="button" className="btn btn-secondary w-full sm:w-auto" onClick={() => confirmDiscard(record)}>
-                      Discard
-                    </button>
-                  </div>
-                )}
-              </li>
-            )
-          })}
+          {items.map((record) => (
+            <SavedIntakeCard
+              key={record.idempotencyKey}
+              record={record}
+              held={centerId !== null && record.collectionCenterId !== centerId && record.status !== 'synced'}
+              onRetry={(key) => void retry(key)}
+              onDiscard={confirmDiscard}
+            />
+          ))}
         </ul>
+      )}
+      {showControls && (
+        <Pagination
+          meta={meta}
+          limit={limit}
+          pageSizes={SAVED_INTAKE_PAGE_SIZES}
+          onPageChange={setRequestedPage}
+          onLimitChange={changeLimit}
+        />
       )}
     </section>
   )
