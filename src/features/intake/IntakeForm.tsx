@@ -193,7 +193,7 @@ export default function IntakeForm() {
 
   if (result) {
     return (
-      <section role="status" className="card space-y-3 !bg-success-tint p-6">
+      <section role="status" className="card space-y-3 !bg-success-tint p-4 sm:p-6">
         <h2 ref={confirmationRef} tabIndex={-1} className="text-xl font-bold text-success">
           {result.kind === 'queued' ? 'Saved on this device' : 'Intake saved'}
         </h2>
@@ -214,7 +214,7 @@ export default function IntakeForm() {
         ) : (
           <p>The Intake was saved, but the details could not be shown. Do not enter it again.</p>
         )}
-        <button type="button" className="btn btn-primary" onClick={recordAnother}>
+        <button type="button" className="btn btn-primary w-full sm:w-auto" onClick={recordAnother}>
           Record another Intake
         </button>
       </section>
@@ -222,7 +222,7 @@ export default function IntakeForm() {
   }
 
   return (
-    <form noValidate onSubmit={(event) => void handleSubmit(event)} className="card space-y-4 p-6">
+    <form noValidate onSubmit={(event) => void handleSubmit(event)} className="card space-y-4 p-4 sm:p-6">
       {center ? (
         <p className="font-medium">Recording for {center.name}</p>
       ) : (
@@ -268,8 +268,6 @@ export default function IntakeForm() {
         onBlur={() => setError('lr', validateLr(values.lr))}
         onEnter={() => fatRef.current?.focus()}
       />
-      </div>
-      <div className="sm:w-1/2">
       <DecimalField
         label="Fat %"
         value={values.fat}
@@ -279,7 +277,6 @@ export default function IntakeForm() {
         onChange={(value) => update('fat', value)}
         onBlur={() => setError('fat', validateFat(values.fat))}
       />
-
       </div>
 
       <p role="alert" className="field-error">

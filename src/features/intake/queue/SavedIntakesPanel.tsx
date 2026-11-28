@@ -60,7 +60,7 @@ export default function SavedIntakesPanel() {
       </h2>
       {waiting > 0 && (
         <div className="flex flex-wrap items-center gap-3">
-          <button type="button" className="btn btn-secondary" onClick={() => void syncNow()} disabled={flushing}>
+          <button type="button" className="btn btn-secondary w-full sm:w-auto" onClick={() => void syncNow()} disabled={flushing}>
             {flushing ? 'Sending…' : 'Retry sync'}
           </button>
           {!persisted && (
@@ -99,11 +99,11 @@ export default function SavedIntakesPanel() {
                   </p>
                 )}
                 {record.status === 'failed' && !held && (
-                  <div className="flex gap-2">
-                    <button type="button" className="btn btn-secondary" onClick={() => void retry(record.idempotencyKey)}>
+                  <div className="flex flex-wrap gap-2">
+                    <button type="button" className="btn btn-secondary w-full sm:w-auto" onClick={() => void retry(record.idempotencyKey)}>
                       Try again
                     </button>
-                    <button type="button" className="btn btn-secondary" onClick={() => confirmDiscard(record)}>
+                    <button type="button" className="btn btn-secondary w-full sm:w-auto" onClick={() => confirmDiscard(record)}>
                       Discard
                     </button>
                   </div>

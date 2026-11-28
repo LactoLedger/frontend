@@ -35,7 +35,7 @@ export default function DecimalField({
 
   return (
     <div>
-      <label htmlFor={id} className="block font-medium">
+      <label htmlFor={id} className="mb-1 block font-medium">
         {label}
       </label>
       <input
@@ -55,7 +55,7 @@ export default function DecimalField({
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? errorId : undefined}
       />
-      <p id={errorId} role="alert" className="field-error">
+      <p id={errorId} role="alert" className="field-error mt-1 empty:mt-0">
         {error}
       </p>
     </div>

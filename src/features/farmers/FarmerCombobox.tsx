@@ -101,16 +101,16 @@ export default function FarmerCombobox({
 
   return (
     <div>
-      <label htmlFor={inputId} className="block font-medium">
+      <label htmlFor={inputId} className="mb-1 block font-medium">
         {label}
       </label>
-      <div className="flex gap-2">
+      <div className="flex flex-col gap-2 min-[26rem]:flex-row">
         <input
           ref={inputRef}
           id={inputId}
           type="text"
           role="combobox"
-          className="field-input"
+          className="field-input min-w-0 flex-1"
           aria-expanded={expanded}
           aria-controls={listId}
           aria-autocomplete="list"
@@ -137,7 +137,7 @@ export default function FarmerCombobox({
         {value && (
           <button
             type="button"
-            className="btn btn-secondary"
+            className="btn btn-secondary w-full shrink-0 min-[26rem]:w-auto"
             onClick={() => {
               onClear()
               inputRef.current?.focus()
@@ -175,10 +175,10 @@ export default function FarmerCombobox({
       {expanded && results.length === 0 && (
         <p className="text-sm text-secondary">No Farmer found. Check the digits or refresh the list.</p>
       )}
-      <p id={errorId} role="alert" className="field-error">
+      <p id={errorId} role="alert" className="field-error mt-1 empty:mt-0">
         {error}
       </p>
-      <div className="flex flex-wrap items-center gap-2 text-sm text-secondary">
+      <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-secondary">
         <span role="status">{statusText(status, lastRefreshedAt)}</span>
         <button type="button" className="btn btn-secondary" onClick={onRefresh} disabled={refreshing}>
           Refresh
