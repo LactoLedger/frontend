@@ -15,7 +15,7 @@ One row per endpoint the frontend calls. Later stages append rows. "Implemented"
 | `PUT /api/v1/farmers/:id/bank-details` | SRS §4.3.4 | yes | Stage 4 (Farmer detail) |
 | `PATCH /api/v1/farmers/:id/phone-type` | SRS §4.3.4 | yes | Stage 4 (Farmer detail) |
 | `PATCH /api/v1/farmers/:id/contact-details` | ADR-0006 addendum 4e (a backend assumption, not an SRS table) | yes | Stage 4 (Farmer detail) |
-| `GET /api/v1/farmers` (page, limit, search, sort, order) | SRS §4.3.4 | yes | Stage 2 (cache), Stage 4 (list) |
+| `GET /api/v1/farmers` (page, limit, search = exact mobile number, sort = `createdAt` only, order) | SRS §4.3.4 | yes | Stage 2 (cache), Stage 4 (list) |
 | `GET /api/v1/farmers/:id` | SRS §4.3.4 | yes | Stage 4 (Farmer detail) |
 | `POST /api/v1/collection-centers` | SRS §4.3.4 | yes (Admin only) | Stage 4 |
 | `GET /api/v1/collection-centers`, `GET /api/v1/collection-centers/:id` | SRS §4.3.4 | yes (own center only) | Stage 1, Stage 4 |
@@ -69,7 +69,7 @@ One row per endpoint the frontend calls. Later stages append rows. "Implemented"
 - **`POST /api/v1/intakes` success** is assumed to be `2xx` with the created record in `data`, including `nf`, `snf` and `payoutAmount`. Those three are typed `number | string` and shown exactly as received.
 - **Error handling is by status only.** 400 (invalid measurement), 404 (Farmer not found or registration incomplete), 403 (center differs), 409 and other 4xx fail the queued record at once with a generic plain-language message (the server's text is never stored). 401 stops the pass without counting an attempt. 408, 429 and 5xx count an attempt (5 then `failed`). A network error stops the pass and never counts.
 - **A 2xx whose body cannot be read** is treated as "the Intake was created": the record becomes `synced` and is never retried.
-- **Farmer cache** pages `GET /api/v1/farmers` with `limit=100`, `sort=mobileNumber`, `order=asc`, up to 200 pages. Hitting the cap fails the refresh (the old cache is kept) instead of storing a partial list.
+- **Farmer cache** pages `GET /api/v1/farmers` with `limit=100`, `sort=createdAt`, `order=asc` (new registrations land at the end, so paging stays stable), up to 200 pages. The server answers 400 "Invalid request" to `sort=mobileNumber` because mobile numbers are encrypted (ADR-0015 D1; TBD-37 is open). The `search` parameter is an EXACT mobile-number match (max 20 characters; spaces, hyphens, a leading `+` and the 07XXXXXXXX / 947XXXXXXXX forms are normalised by the server), so the Farmers page asks for the full number and the Intake, Disbursement and Inquiry lookups search the cache on the device instead (digits contained in the number, sorted by mobile number on the client). Hitting the cap fails the refresh (the old cache is kept) instead of storing a partial list.
 - **Farmer IDs** are 36-character system IDs and are never shown. Farmers are identified by mobile number. The queue keeps only the last 4 digits of the mobile number, for display.
 
 ## Stage 4 assumptions
