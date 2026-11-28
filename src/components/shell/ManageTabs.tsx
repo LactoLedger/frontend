@@ -14,7 +14,7 @@ export default function ManageTabs() {
           key={tab.to}
           to={tab.to}
           className={({ isActive }) =>
-            `justify-center px-4 text-sm font-semibold no-underline ${
+            `min-w-0 flex-1 justify-center px-3 text-center text-sm font-semibold no-underline sm:flex-none sm:px-4 ${
               isActive ? 'border-b-2 border-primary text-primary-dark' : 'text-gray-600 hover:text-secondary'
             }`
           }
