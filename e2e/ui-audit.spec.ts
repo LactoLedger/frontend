@@ -15,6 +15,9 @@ const VIEWPORTS = [
 // Desktop first (SRS §4.1): the Aggregator views also run at a desktop size.
 const AGGREGATOR_VIEWPORTS = [...VIEWPORTS, { name: 'desktop 1280x800', width: 1280, height: 800 }] as const
 
+// Staff/Admin views also run at a desktop size with the sidebar beside the content (REQ-NF-USAB-4.1).
+const STAFF_VIEWPORTS = [...VIEWPORTS, { name: 'desktop 1366x720', width: 1366, height: 720 }] as const
+
 const MIN_TARGET = 44
 
 /**
@@ -62,6 +65,7 @@ const VIEWS: AuditView[] = [
   },
   {
     name: 'Intake',
+    viewports: STAFF_VIEWPORTS,
     open: async (page) => {
       await signInAs(page, 'demo-admin')
       await expect(page.getByRole('heading', { name: 'Record milk intake' })).toBeVisible()
@@ -70,6 +74,7 @@ const VIEWS: AuditView[] = [
   },
   {
     name: 'Farmers (one selected)',
+    viewports: STAFF_VIEWPORTS,
     open: async (page) => {
       await signInAs(page, 'demo-admin')
       await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Farmers' }).click()
@@ -79,6 +84,7 @@ const VIEWS: AuditView[] = [
   },
   {
     name: 'Collection Centers (Admin)',
+    viewports: STAFF_VIEWPORTS,
     open: async (page) => {
       await signInAs(page, 'demo-admin')
       await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Collection Centers' }).click()
@@ -87,6 +93,7 @@ const VIEWS: AuditView[] = [
   },
   {
     name: 'Inquiries',
+    viewports: STAFF_VIEWPORTS,
     open: async (page) => {
       await signInAs(page, 'demo-admin')
       await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Inquiries' }).click()
@@ -95,11 +102,22 @@ const VIEWS: AuditView[] = [
   },
   {
     name: 'Disbursements (one selected)',
+    viewports: STAFF_VIEWPORTS,
     open: async (page) => {
       await signInAs(page, 'demo-admin')
       await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Disbursements' }).click()
       await page.getByRole('button', { name: /^View details/ }).first().click()
       await expect(page.locator('button[aria-current="true"]')).toHaveCount(1)
+    },
+  },
+  {
+    name: 'Disbursements (New Disbursement form open)',
+    viewports: STAFF_VIEWPORTS,
+    open: async (page) => {
+      await signInAs(page, 'demo-admin')
+      await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Disbursements' }).click()
+      await page.getByRole('button', { name: 'New Disbursement' }).click()
+      await expect(page.locator('form[aria-labelledby="new-disbursement-heading"]')).toBeVisible()
     },
   },
   {
@@ -300,4 +318,43 @@ for (const view of VIEWS) {
       expect.soft(await axeViolations(page), 'axe violations (colour-contrast enabled)').toEqual([])
     })
   }
+}
+
+// Staff layout checks (not touch targets): geometry that the audit above cannot express.
+for (const viewport of [
+  { name: 'tablet 768x1024', width: 768, height: 1024 },
+  { name: 'desktop 1366x720', width: 1366, height: 720 },
+]) {
+  test(`REQ-NF-USAB-4.1: Farmers search input and Order select have the same top at ${viewport.name}`, async ({ page }) => {
+    await page.setViewportSize({ width: viewport.width, height: viewport.height })
+    await signInAs(page, 'demo-admin')
+    await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Farmers' }).click()
+    const search = await page.getByLabel('Search by mobile number').boundingBox()
+    const order = await page.getByLabel('Order').boundingBox()
+    expect(search).not.toBeNull()
+    expect(order).not.toBeNull()
+    expect(Math.abs(search!.y - order!.y), 'same top').toBeLessThan(1)
+    expect(Math.abs(search!.y + search!.height - (order!.y + order!.height)), 'same bottom').toBeLessThan(1)
+    expect(search!.width, 'search is wider than Order').toBeGreaterThan(order!.width)
+  })
+}
+
+for (const viewport of [
+  { name: 'phone 360x640', width: 360, height: 640 },
+  { name: 'tablet 768x1024', width: 768, height: 1024 },
+  { name: 'desktop 1366x720', width: 1366, height: 720 },
+]) {
+  test(`REQ-NF-USAB-4.1: selecting a Farmer brings the details into the viewport at ${viewport.name}`, async ({ page }) => {
+    await page.setViewportSize({ width: viewport.width, height: viewport.height })
+    await signInAs(page, 'demo-admin')
+    await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Farmers' }).click()
+    await page.locator('table tbody button').first().click()
+    const panel = page.getByRole('region', { name: /^Farmer \d/ })
+    await expect(panel).toBeVisible()
+    await expect(panel).toBeInViewport({ ratio: 0.2 })
+    await expect(panel).toBeFocused()
+    const top = await panel.evaluate((el) => el.getBoundingClientRect().top)
+    expect(top, 'the panel starts inside the viewport').toBeGreaterThanOrEqual(-1)
+    expect(top, 'the panel starts inside the viewport').toBeLessThan(viewport.height)
+  })
 }
