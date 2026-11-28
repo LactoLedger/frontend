@@ -53,11 +53,11 @@ export default function CreateCenterForm() {
   }
 
   return (
-    <section aria-labelledby="create-center-heading" className="space-y-3">
+    <section aria-labelledby="create-center-heading" className="space-y-3 card p-4 sm:p-5">
       <h3 id="create-center-heading" className="text-lg font-bold">
         Register a Collection Center
       </h3>
-      <form noValidate onSubmit={(event) => void handleSubmit(event)} className="space-y-3">
+      <form noValidate onSubmit={(event) => void handleSubmit(event)} className="max-w-3xl space-y-3">
         <TextField
           label="Name"
           value={name}
@@ -83,12 +83,12 @@ export default function CreateCenterForm() {
           autoComplete="off"
         />
         <FormMessage>{formError}</FormMessage>
-        <button type="submit" className="btn btn-primary" disabled={submitting || !online}>
+        <button type="submit" className="btn btn-primary w-full sm:w-auto" disabled={submitting || !online}>
           {submitting ? "Registering…" : "Register Collection Center"}
         </button>
       </form>
       {created && (
-        <div role="status" className="space-y-1 rounded-md bg-success-tint p-3">
+        <div role="status" className="max-w-3xl space-y-1 break-words rounded-md bg-success-tint p-3">
           <p className="font-medium">
             Created: {created.name}, {created.region}
           </p>
