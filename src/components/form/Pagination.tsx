@@ -30,42 +30,49 @@ export default function Pagination({
 
   return (
     <nav aria-label="Pages" className="flex flex-wrap items-center gap-3">
-      <button
-        type="button"
-        className="btn btn-secondary"
-        disabled={disabled || !meta || !hasPrevious}
-        onClick={() => onPageChange(page - 1)}
-      >
-        Previous
-      </button>
-      <span>
-        Page {page} of {totalPages}
-      </span>
-      <button
-        type="button"
-        className="btn btn-secondary"
-        disabled={disabled || !meta || !hasNext}
-        onClick={() => onPageChange(page + 1)}
-      >
-        Next
-      </button>
-      <span className="text-sm text-secondary">{meta?.total ?? 0} in total</span>
-      <label htmlFor={id} className="flex items-center gap-2 text-sm">
-        Per page
-        <select
-          id={id}
-          className="field-input !w-auto"
-          value={limit}
-          disabled={disabled}
-          onChange={(event) => onLimitChange(Number(event.target.value))}
+      {/* Phones: row 1 is Previous / Page x of y / Next, row 2 is the total and Per page. From sm: one row. */}
+      <div className="flex w-full items-center justify-between gap-3 sm:w-auto sm:justify-start">
+        <button
+          type="button"
+          className="btn btn-secondary"
+          disabled={disabled || !meta || !hasPrevious}
+          onClick={() => onPageChange(page - 1)}
         >
-          {pageSizes.map((size) => (
-            <option key={size} value={size}>
-              {size}
-            </option>
-          ))}
-        </select>
-      </label>
+          Previous
+        </button>
+        <span className="text-center">
+          Page {page} of {totalPages}
+        </span>
+        <button
+          type="button"
+          className="btn btn-secondary"
+          disabled={disabled || !meta || !hasNext}
+          onClick={() => onPageChange(page + 1)}
+        >
+          Next
+        </button>
+      </div>
+      <div className="flex w-full items-center justify-between gap-3 sm:w-auto sm:justify-start">
+        <span className="text-sm text-secondary">
+          {meta?.total ?? 0} in total
+        </span>
+        <label htmlFor={id} className="flex items-center gap-2 text-sm">
+          Per page
+          <select
+            id={id}
+            className="field-input !w-auto"
+            value={limit}
+            disabled={disabled}
+            onChange={(event) => onLimitChange(Number(event.target.value))}
+          >
+            {pageSizes.map((size) => (
+              <option key={size} value={size}>
+                {size}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
     </nav>
   );
 }
