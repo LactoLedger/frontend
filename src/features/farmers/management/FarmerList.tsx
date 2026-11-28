@@ -23,7 +23,6 @@ interface FarmerQuery {
   page: number;
   limit: number;
   search: string;
-  sort: string;
   order: string;
   version: number;
 }
@@ -33,7 +32,7 @@ const fetchPage = (query: FarmerQuery, signal: AbortSignal) =>
     page: query.page,
     limit: query.limit,
     search: query.search,
-    sort: query.sort as "mobileNumber" | "createdAt",
+    sort: "createdAt",
     order: query.order as "asc" | "desc",
     signal,
   });
@@ -44,7 +43,6 @@ export default function FarmerList({ params, version, selectedId, onParams, onSe
     page: params.page,
     limit: params.limit,
     search: params.search,
-    sort: params.sort,
     order: params.order,
     version,
   };
@@ -74,10 +72,10 @@ export default function FarmerList({ params, version, selectedId, onParams, onSe
       <h2 id="farmer-list-heading" className="text-lg font-bold text-secondary">
         Registered Farmers
       </h2>
-      <div className="grid gap-3 md:grid-cols-3">
+      <div className="grid gap-3 md:grid-cols-2">
         <TextField
           label="Search by mobile number"
-          hint="Type the first digits of the number."
+          hint="Type the full mobile number."
           value={text}
           onChange={setText}
           type="search"
@@ -86,20 +84,11 @@ export default function FarmerList({ params, version, selectedId, onParams, onSe
           autoComplete="off"
         />
         <SelectField
-          label="Sort by"
-          value={params.sort}
-          options={[
-            { value: "createdAt", label: "Registration date" },
-            { value: "mobileNumber", label: "Mobile number" },
-          ]}
-          onChange={(sort) => onParams({ sort, page: 1 })}
-        />
-        <SelectField
           label="Order"
           value={params.order}
           options={[
-            { value: "asc", label: "Low to high" },
-            { value: "desc", label: "High to low" },
+            { value: "asc", label: "Oldest first" },
+            { value: "desc", label: "Newest first" },
           ]}
           onChange={(order) => onParams({ order, page: 1 })}
         />
@@ -116,7 +105,7 @@ export default function FarmerList({ params, version, selectedId, onParams, onSe
 
       {loading && items.length === 0 && !error && <p role="status">Loading Farmers…</p>}
       {!loading && !error && items.length === 0 && (
-        <p>{params.search ? "No Farmers match this search." : "No Farmers are registered yet."}</p>
+        <p>{params.search ? "No Farmer has this mobile number. Check that you typed the full number." : "No Farmers are registered yet."}</p>
       )}
 
       {items.length > 0 && (
