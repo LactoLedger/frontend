@@ -146,10 +146,10 @@ This is a manual workaround, not an account-creation feature. There is no screen
 
 ### Farmers, Collection Centers and Inquiries (Stage 4)
 
-- **/farmers**: server-side paged, searchable (mobile-number prefix) and sortable list; Register New Farmer, then the signed-consent step (the server logs the time); a detail panel (`?farmer=<id>`) with phone type, contact details and bank details. Staff and Admin may do all of this.
+- **/farmers**: server-side paged, searchable (exact, full mobile number; the server ignores spaces, hyphens and a leading `+`) list, ordered by registration date (oldest or newest first; mobile numbers are encrypted, so the server cannot sort by them); Register New Farmer, then the signed-consent step (the server logs the time); a detail panel (`?farmer=<id>`) with phone type, contact details and bank details. Staff and Admin may do all of this.
 - **/collection-centers**: your own center, the paged Staff/Admin list, and (Admin only) Create Staff/Admin account and Register a Collection Center.
 - **/inquiries**: the paged Inquiry inbox, exactly as the backend returns it. Only an Admin gets the reply composer.
-- All of these are online only (offline shows a notice and disables the write controls). List state lives in the URL (`page`, `limit`, `search`, `sort`, `order`).
+- All of these are online only (offline shows a notice and disables the write controls). List state lives in the URL (`page`, `limit`, `search`, `order`, and `sort`, which can only be `createdAt`).
 - Set `VITE_API_BASE_URL=` (empty) in your `.env` so requests stay same-origin through the dev proxy.
 - Assumptions per endpoint, and the Inquiry list that is NOT in the SRS: `docs/api-assumptions.md`.
 
