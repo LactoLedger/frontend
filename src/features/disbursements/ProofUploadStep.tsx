@@ -136,7 +136,7 @@ export default function ProofUploadStep({ record, onRecordChanged, onConfirmed }
   }
 
   return (
-    <section aria-label="Upload Proof of Payment" className="space-y-3 card p-5">
+    <section aria-label="Upload Proof of Payment" className="space-y-3 card p-4 sm:p-5">
       <h3 className="text-lg font-bold text-primary">Proof of Payment</h3>
       <p>
         Status: <StatusChip tone={statusTone(current.status)}>{statusLabel(current.status)}</StatusChip>
@@ -162,22 +162,22 @@ export default function ProofUploadStep({ record, onRecordChanged, onConfirmed }
                 This will confirm the payment and reduce the Farmer's balance. It cannot be changed afterwards.
                 Continue?
               </p>
-              <div className="flex gap-2">
+              <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
                 <button
                   type="button"
-                  className="btn btn-primary"
+                  className="btn btn-primary w-full sm:w-auto"
                   disabled={submitting || !online}
                   onClick={() => void handleUpload()}
                 >
                   {submitting ? "Uploading…" : "Yes, confirm"}
                 </button>
-                <button type="button" className="btn btn-secondary" disabled={submitting} onClick={() => setConfirming(false)}>
+                <button type="button" className="btn btn-secondary w-full sm:w-auto" disabled={submitting} onClick={() => setConfirming(false)}>
                   Cancel
                 </button>
               </div>
             </div>
           ) : (
-            <button type="button" className="btn btn-primary" disabled={!online} onClick={handleAsk}>
+            <button type="button" className="btn btn-primary w-full sm:w-auto" disabled={!online} onClick={handleAsk}>
               Upload and confirm
             </button>
           )}
@@ -185,14 +185,14 @@ export default function ProofUploadStep({ record, onRecordChanged, onConfirmed }
       )}
 
       {!confirmed && needsCheck && (
-        <button type="button" className="btn btn-secondary" disabled={!online || submitting} onClick={() => void handleCheckStatus()}>
+        <button type="button" className="btn btn-secondary w-full sm:w-auto" disabled={!online || submitting} onClick={() => void handleCheckStatus()}>
           Check status
         </button>
       )}
       {!confirmed && !canUpload && !needsCheck && (
         <>
           <p>This Disbursement does not need a Proof of Payment right now.</p>
-          <button type="button" className="btn btn-secondary" disabled={!online || submitting} onClick={() => void handleCheckStatus()}>
+          <button type="button" className="btn btn-secondary w-full sm:w-auto" disabled={!online || submitting} onClick={() => void handleCheckStatus()}>
             Check status
           </button>
         </>
