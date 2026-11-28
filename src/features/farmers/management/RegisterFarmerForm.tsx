@@ -73,11 +73,11 @@ export default function RegisterFarmerForm({ onChanged }: RegisterFarmerFormProp
   }
 
   return (
-    <section aria-labelledby="register-heading" className="space-y-3">
+    <section aria-labelledby="register-heading" className="space-y-3 card p-4 sm:p-5">
       <h2 id="register-heading" className="text-lg font-bold text-secondary">
         Register New Farmer
       </h2>
-      <form noValidate onSubmit={(event) => void handleSubmit(event)} className="space-y-4">
+      <form noValidate onSubmit={(event) => void handleSubmit(event)} className="max-w-3xl space-y-4">
         <TextField
           label="Mobile number"
           value={mobile}
@@ -118,13 +118,13 @@ export default function RegisterFarmerForm({ onChanged }: RegisterFarmerFormProp
         />
         <FormMessage>{formError}</FormMessage>
         {!online && <p className="text-sm text-secondary">Registering a Farmer needs a connection.</p>}
-        <button type="submit" className="btn btn-primary w-full md:w-auto" disabled={submitting || !online}>
+        <button type="submit" className="btn btn-primary w-full sm:w-auto" disabled={submitting || !online}>
           {submitting ? "Registering…" : "Register Farmer"}
         </button>
       </form>
 
       {registered && (
-        <div className="space-y-3 card p-5" role="region" aria-label="New Farmer">
+        <div className="space-y-3 card p-4 sm:p-5" role="region" aria-label="New Farmer">
           <p className="font-medium">Farmer {registered.mobileNumber} was registered.</p>
           {!registered.registrationComplete && (
             <ConsentPanel
