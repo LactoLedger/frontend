@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { describeApiError, isApiError } from "../../../api/errors";
 import { getFarmer } from "../../../api/farmersApi";
 import type { FarmerDetail, FarmerRecord } from "../../../api/types";
@@ -27,6 +27,16 @@ export default function FarmerDetailPanel({ farmerId, onClose, onChanged }: Prop
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [retry, setRetry] = useState(0);
   const [missing, setMissing] = useState(false);
+  const sectionRef = useRef<HTMLElement>(null);
+  const ready = loaded !== null && loaded.id === farmerId && "detail" in loaded;
+
+  // The panel opens below a long list: once per selected Farmer, when its details have loaded, bring the panel into
+  // view and move focus to it (as DisbursementDetail does). `ready` stays true after a save, so a save does not re-run this.
+  useEffect(() => {
+    if (!ready) return;
+    sectionRef.current?.scrollIntoView?.({ block: "start" });
+    sectionRef.current?.focus();
+  }, [farmerId, ready]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -73,7 +83,7 @@ export default function FarmerDetailPanel({ farmerId, onClose, onChanged }: Prop
     return (
       <section aria-label="Farmer details" className="space-y-3">
         <FormMessage>This Farmer was not found.</FormMessage>
-        <button type="button" className="btn btn-secondary" onClick={onClose}>
+        <button type="button" className="btn btn-secondary w-full sm:w-auto" onClick={onClose}>
           Back to the list
         </button>
       </section>
@@ -84,11 +94,11 @@ export default function FarmerDetailPanel({ farmerId, onClose, onChanged }: Prop
     return (
       <section aria-label="Farmer details" className="space-y-3">
         <FormMessage>Could not load this Farmer. {current.error}</FormMessage>
-        <div className="flex gap-2">
-          <button type="button" className="btn btn-secondary" onClick={() => setRetry((n) => n + 1)}>
+        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+          <button type="button" className="btn btn-secondary w-full sm:w-auto" onClick={() => setRetry((n) => n + 1)}>
             Try again
           </button>
-          <button type="button" className="btn btn-secondary" onClick={onClose}>
+          <button type="button" className="btn btn-secondary w-full sm:w-auto" onClick={onClose}>
             Back to the list
           </button>
         </div>
@@ -105,21 +115,27 @@ export default function FarmerDetailPanel({ farmerId, onClose, onChanged }: Prop
     });
 
   return (
-    <section aria-labelledby="farmer-detail-heading" className="space-y-4 card p-5">
+    <section
+      ref={sectionRef}
+      tabIndex={-1}
+      aria-labelledby="farmer-detail-heading"
+      className="space-y-4 card p-4 sm:p-5"
+    >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="farmer-detail-heading" className="text-lg font-bold text-secondary">
+        <h2 id="farmer-detail-heading" className="min-w-0 break-words text-lg font-bold text-secondary">
           Farmer {farmer.mobileNumber}
         </h2>
-        <button type="button" className="btn btn-secondary" onClick={onClose}>
+        <button type="button" className="btn btn-secondary w-full sm:w-auto" onClick={onClose}>
           Close
         </button>
       </div>
 
-      <dl className="grid grid-cols-1 gap-x-4 gap-y-1 md:grid-cols-2">
+      {/* Phones: label over value, with space between pairs. From sm: a narrow label column and a flexible value column. */}
+      <dl className="grid grid-cols-1 sm:grid-cols-[10rem_minmax(0,1fr)] sm:gap-x-4 sm:gap-y-2">
         <dt className="font-medium">Phone type</dt>
-        <dd>{phoneTypeLabel(farmer.phoneType)}</dd>
+        <dd className="mb-3 min-w-0 break-words sm:mb-0">{phoneTypeLabel(farmer.phoneType)}</dd>
         <dt className="font-medium">Registration</dt>
-        <dd>
+        <dd className="mb-3 min-w-0 break-words sm:mb-0">
           {farmer.registrationComplete ? (
             <StatusChip tone="success">Registration complete</StatusChip>
           ) : (
@@ -129,7 +145,7 @@ export default function FarmerDetailPanel({ farmerId, onClose, onChanged }: Prop
         {farmer.registrationComplete && (
           <>
             <dt className="font-medium">Consent</dt>
-            <dd>
+            <dd className="mb-3 min-w-0 break-words sm:mb-0">
               {farmer.consentTimestamp
                 ? `Recorded by the system at ${formatTime(farmer.consentTimestamp)}`
                 : "Recorded"}
@@ -137,17 +153,17 @@ export default function FarmerDetailPanel({ farmerId, onClose, onChanged }: Prop
           </>
         )}
         <dt className="font-medium">Contact details</dt>
-        <dd>{farmer.contactDetails || "None saved"}</dd>
+        <dd className="mb-3 min-w-0 break-words sm:mb-0">{farmer.contactDetails || "None saved"}</dd>
         <dt className="font-medium">Bank</dt>
-        <dd>
+        <dd className="mb-3 min-w-0 break-words sm:mb-0">
           {farmer.bankName
             ? `${farmer.bankName}, account holder ${farmer.accountHolderName ?? ""}`
             : "No bank details saved"}
         </dd>
         <dt className="font-medium">Payment</dt>
-        <dd>{farmer.bankDisbursementEligible ? "Bank and cash" : "Cash only"}</dd>
+        <dd className="mb-3 min-w-0 break-words sm:mb-0">{farmer.bankDisbursementEligible ? "Bank and cash" : "Cash only"}</dd>
         <dt className="font-medium">Farmer Portal</dt>
-        <dd>{farmer.farmerPortalEligible ? "Can use the Farmer Portal" : "Cannot use the Farmer Portal yet"}</dd>
+        <dd className="mb-3 min-w-0 break-words sm:mb-0">{farmer.farmerPortalEligible ? "Can use the Farmer Portal" : "Cannot use the Farmer Portal yet"}</dd>
       </dl>
 
       {!farmer.registrationComplete && (
@@ -158,7 +174,7 @@ export default function FarmerDetailPanel({ farmerId, onClose, onChanged }: Prop
         />
       )}
 
-      <div className="space-y-6">
+      <div className="divide-y divide-border [&>section]:py-5 [&>section:first-child]:pt-0 [&>section:last-child]:pb-0">
         <PhoneTypeForm farmer={farmer} onUpdated={patch} onNotFound={() => setMissing(true)} />
         <ContactDetailsForm farmer={farmer} onUpdated={patch} onNotFound={() => setMissing(true)} />
         <BankDetailsForm farmer={farmer} onUpdated={patch} onNotFound={() => setMissing(true)} />
