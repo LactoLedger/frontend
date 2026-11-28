@@ -72,7 +72,7 @@ export default function FlagForm({ record, onFlagged, onRecordChanged }: Props) 
   }
 
   return (
-    <section aria-label="Flag this Disbursement" className="space-y-2 card p-5">
+    <section aria-label="Flag this Disbursement" className="space-y-2 card p-4 sm:p-5">
       <h3 className="text-lg font-bold text-primary">Flag this Disbursement</h3>
       <TextAreaField
         label="Reason for the dispute"
@@ -90,17 +90,17 @@ export default function FlagForm({ record, onFlagged, onRecordChanged }: Props) 
       {confirming ? (
         <div role="group" aria-label="Confirm flag" className="space-y-2 rounded-md bg-accent-tint p-3">
           <p>This marks the Disbursement as disputed. It does not change the amount or the Ledger.</p>
-          <div className="flex gap-2">
-            <button type="button" className="btn btn-primary" disabled={submitting || !online} onClick={() => void handleFlag()}>
+          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+            <button type="button" className="btn btn-primary w-full sm:w-auto" disabled={submitting || !online} onClick={() => void handleFlag()}>
               {submitting ? "Flagging…" : "Yes, flag it"}
             </button>
-            <button type="button" className="btn btn-secondary" disabled={submitting} onClick={() => setConfirming(false)}>
+            <button type="button" className="btn btn-secondary w-full sm:w-auto" disabled={submitting} onClick={() => setConfirming(false)}>
               Cancel
             </button>
           </div>
         </div>
       ) : (
-        <button type="button" className="btn btn-primary" disabled={!online} onClick={handleAsk}>
+        <button type="button" className="btn btn-primary w-full sm:w-auto" disabled={!online} onClick={handleAsk}>
           Flag this Disbursement
         </button>
       )}
