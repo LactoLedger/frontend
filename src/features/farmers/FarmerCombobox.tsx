@@ -20,14 +20,29 @@ interface FarmerComboboxProps {
   label?: string
 }
 
-function statusText(status: FarmerLookupStatus, lastRefreshedAt: number | null): string {
-  if (status === 'loading') return 'Loading Farmer list…'
-  if (status === 'refreshing') return 'Updating…'
-  if (lastRefreshedAt === null) return 'Farmer list not loaded. Connect once to download it.'
-  const time = new Date(lastRefreshedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+const NOT_LOADED_TEXT = 'Farmer list not loaded. Connect once to download it.'
+const DOWNLOAD_FAILED_TEXT = 'Could not download the Farmer list. Tap Refresh to try again.'
+
+function formatTime(timestamp: number): string {
+  return new Date(timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+}
+
+// Never loaded: a failed download must not look like "connect once" while Online. No raw server text.
+function neverLoadedText(status: FarmerLookupStatus): string {
+  return status === 'error' ? DOWNLOAD_FAILED_TEXT : NOT_LOADED_TEXT
+}
+
+function loadedText(status: FarmerLookupStatus, lastRefreshedAt: number): string {
+  const time = formatTime(lastRefreshedAt)
   return status === 'error'
     ? `Could not update the Farmer list. Last updated ${time}`
     : `Farmer list updated ${time}`
+}
+
+function statusText(status: FarmerLookupStatus, lastRefreshedAt: number | null): string {
+  if (status === 'loading') return 'Loading Farmer list…'
+  if (status === 'refreshing') return 'Updating…'
+  return lastRefreshedAt === null ? neverLoadedText(status) : loadedText(status, lastRefreshedAt)
 }
 
 // ARIA 1.2 combobox with a listbox popup. Never shows the raw Farmer ID.
