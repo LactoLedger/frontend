@@ -40,7 +40,7 @@ export default function RadioGroupField({
     .join(" ");
 
   return (
-    <fieldset aria-describedby={describedBy || undefined}>
+    <fieldset aria-describedby={describedBy || undefined} className="min-w-0">
       <legend className="font-medium">{legend}</legend>
       {hint && (
         <p id={hintId} className="text-sm text-secondary">
