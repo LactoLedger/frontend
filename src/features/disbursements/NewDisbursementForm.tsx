@@ -175,10 +175,16 @@ export default function NewDisbursementForm({ lookup, onCreated, onUnknownOutcom
       "We could not check this Farmer's bank details, so Bank is not available now. Cash is still possible."
     ) : undefined;
 
+  // The card styling lives on the form: on a fieldset the legend sits on the border and leaves a gap.
   return (
-    <form onSubmit={(event) => void handleSubmit(event)} noValidate aria-labelledby="new-disbursement-heading">
-      <fieldset disabled={!online} className="space-y-4 card p-5">
-        <legend id="new-disbursement-heading" className="px-1 text-lg font-bold text-secondary">
+    <form
+      onSubmit={(event) => void handleSubmit(event)}
+      noValidate
+      aria-labelledby="new-disbursement-heading"
+      className="max-w-3xl card p-4 sm:p-5"
+    >
+      <fieldset disabled={!online} className="min-w-0 space-y-4">
+        <legend id="new-disbursement-heading" className="mb-4 text-lg font-bold text-secondary">
           New Disbursement
         </legend>
         <p>Record a payment you have already made. LactoLedger does not send money.</p>
@@ -266,11 +272,11 @@ export default function NewDisbursementForm({ lookup, onCreated, onUnknownOutcom
         />
 
         <FormMessage>{formError}</FormMessage>
-        <div className="flex flex-wrap gap-2">
-          <button type="submit" className="btn btn-primary" disabled={submitting}>
+        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+          <button type="submit" className="btn btn-primary w-full sm:w-auto" disabled={submitting}>
             {submitting ? "Saving…" : "Record Disbursement"}
           </button>
-          <button type="button" className="btn btn-secondary" disabled={submitting} onClick={onCancel}>
+          <button type="button" className="btn btn-secondary w-full sm:w-auto" disabled={submitting} onClick={onCancel}>
             Cancel
           </button>
         </div>
