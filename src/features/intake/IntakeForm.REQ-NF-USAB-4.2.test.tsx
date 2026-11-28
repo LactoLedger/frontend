@@ -107,6 +107,15 @@ describe('IntakeForm validation (REQ-NF-USAB-4.2, REQ-FUNC-PRICE.7)', () => {
     expect(field('Milk volume (liters)')).toHaveFocus()
   })
 
+  it('clears the Farmer error after a pick and moves focus to Milk volume', async () => {
+    const user = await openForm()
+    await user.click(save())
+    expect(screen.getByText('Choose a Farmer from the list.')).toBeInTheDocument()
+    await pickFarmer(user)
+    expect(screen.queryByText('Choose a Farmer from the list.')).not.toBeInTheDocument()
+    expect(field('Milk volume (liters)')).toHaveFocus()
+  })
+
   it('uses text inputs with a decimal keypad, not type=number', async () => {
     await openForm()
     for (const label of ['Milk volume (liters)', 'LR (lactometer reading)', 'Fat %']) {
@@ -324,6 +333,19 @@ describe('Farmer combobox (REQ-FUNC-FARMCC.2)', () => {
     expect(
       await screen.findByText('Farmer list not loaded. Connect once to download it.'),
     ).toBeInTheDocument()
+  })
+})
+
+describe('Farmer list download failure', () => {
+  it('Online with no cache: a failed download is reported, not "connect once", and no server text is shown', async () => {
+    await seedSession()
+    server.use(http.get('*/api/v1/farmers', () => HttpResponse.json({ success: false, data: null, error: 'Invalid request', meta: null }, { status: 400 })))
+    renderApp('/intake/new')
+    expect(
+      await screen.findByText('Could not download the Farmer list. Tap Refresh to try again.'),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/Connect once/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Invalid request/)).not.toBeInTheDocument()
   })
 })
 
