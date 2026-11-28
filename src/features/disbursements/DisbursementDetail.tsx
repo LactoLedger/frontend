@@ -87,13 +87,13 @@ export default function DisbursementDetail({
 
   if (!record) {
     return (
-      <section ref={sectionRef} tabIndex={-1} aria-label="Disbursement details" className="space-y-2 card p-5">
+      <section ref={sectionRef} tabIndex={-1} aria-label="Disbursement details" className="space-y-2 card p-4 sm:p-5">
         {ownFetch && "notFound" in ownFetch ? (
           <FormMessage>This Disbursement was not found.</FormMessage>
         ) : (
           <p role="status">Loading the Disbursement…</p>
         )}
-        <button type="button" className="btn btn-secondary" onClick={onClose}>
+        <button type="button" className="btn btn-secondary w-full sm:w-auto" onClick={onClose}>
           Close
         </button>
       </section>
@@ -107,10 +107,10 @@ export default function DisbursementDetail({
   const chainReason = original?.disputeReason ?? (originalId ? null : record.disputeReason);
 
   return (
-    <section ref={sectionRef} tabIndex={-1} aria-label="Disbursement details" className="space-y-4 card p-5">
+    <section ref={sectionRef} tabIndex={-1} aria-label="Disbursement details" className="space-y-4 card p-4 sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-lg font-bold text-primary">Disbursement {shortId(record.disbursementId)}</h2>
-        <button type="button" className="btn btn-secondary" onClick={onClose}>
+        <h2 className="min-w-0 break-words text-lg font-bold text-primary">Disbursement {shortId(record.disbursementId)}</h2>
+        <button type="button" className="btn btn-secondary w-full sm:w-auto" onClick={onClose}>
           Close details
         </button>
       </div>
@@ -130,7 +130,7 @@ export default function DisbursementDetail({
       {showChain && (
         <div>
           <h3 className="font-medium">Audit chain</h3>
-          <ol aria-label="Audit chain" className="list-decimal space-y-1 pl-6">
+          <ol aria-label="Audit chain" className="list-decimal space-y-1 break-words pl-6">
             <li>
               Original Disbursement {originalId ? shortId(originalId) : shortId(record.disbursementId)}
               {original ? `: ${amountText(original)}, ${statusLabel(original.status)}` : ""}
@@ -147,7 +147,7 @@ export default function DisbursementDetail({
         </div>
       )}
 
-      <button type="button" className="btn btn-secondary" onClick={() => onShowHistory(record.farmerId)}>
+      <button type="button" className="btn btn-secondary w-full sm:w-auto" onClick={() => onShowHistory(record.farmerId)}>
         Show this Farmer's history
       </button>
 
@@ -158,12 +158,12 @@ export default function DisbursementDetail({
       ) : (
         <div className="space-y-3">
           {actions.length > 0 && (
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
               {actions.map((action) => (
                 <button
                   key={action}
                   type="button"
-                  className="btn btn-primary"
+                  className="btn btn-primary w-full sm:w-auto"
                   aria-expanded={panel === action}
                   onClick={() => {
                     setNotice(null);
@@ -213,9 +213,9 @@ export default function DisbursementDetail({
 
 function Field({ label, value }: { label: string; value: string }) {
   return (
-    <div>
+    <div className="min-w-0">
       <dt className="text-sm text-secondary">{label}</dt>
-      <dd>{value}</dd>
+      <dd className="break-words">{value}</dd>
     </div>
   );
 }
