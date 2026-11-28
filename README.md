@@ -139,7 +139,7 @@ What to check:
 - A second Farmer registered with the phone type Basic phone cannot sign in (same message).
 - The Admin sees the Inquiry on `/inquiries` and replies. The Farmer sees the reply after signing in again (a reload signs out).
 - Dashboard data appears after Intakes are recorded for the Farmer on the Staff Intake page (`/intake/new`).
-- SMS Receipt rows may not exist on the real backend with dummy Notify.lk keys. This is NOT verified: check the receipts list, do not assume it.
+- SMS Receipt rows may not exist on the real backend with dummy textit.biz keys. This is NOT verified: check the receipts list, do not assume it.
 - Read one timestamp in the Network tab and see whether it ends in "Z" (open question P8 in `docs/open-contract-questions.md`).
 
 This is a manual workaround, not an account-creation feature. There is no screen or API that sets a Farmer password (TBD-20), no password reset, and no lockout (TBD-19). Never use real Farmer data or reuse a real password.
