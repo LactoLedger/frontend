@@ -198,6 +198,22 @@ test.describe('B. Shell and navigation', () => {
           // tablet and desktop: sidebar on the left
           expect(box.x, `sidebar at ${width}px`).toBeLessThan(5)
           expect(box.width).toBeLessThan(width / 2)
+          // The sidebar stays in place while the content scrolls: nav and Log out remain in the viewport.
+          await page.evaluate(() => {
+            const main = document.querySelector('main')
+            if (main && !main.querySelector('[data-test-spacer]')) main.insertAdjacentHTML('beforeend', '<div data-test-spacer style="height:2500px"></div>')
+            window.scrollTo(0, document.documentElement.scrollHeight)
+          })
+          await expect.poll(() => page.evaluate(() => window.scrollY), { message: `page scrolled at ${width}px` }).toBeGreaterThan(500)
+          const logout = page.getByRole('button', { name: 'Log out' })
+          for (const [name, locator] of [['nav', nav], ['Log out', logout]] as const) {
+            const b = (await locator.boundingBox())!
+            expect(b.y, `${name} top at ${width}px after scrolling`).toBeGreaterThanOrEqual(0)
+            expect(b.y + b.height, `${name} bottom at ${width}px after scrolling`).toBeLessThanOrEqual(height)
+          }
+          // Layered CSS: md utilities win over .btn-secondary, so Log out is transparent in the dark sidebar.
+          await expect(logout).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+          await page.evaluate(() => window.scrollTo(0, 0))
         }
         const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
         expect(overflow, `horizontal scroll at ${width}px`).toBeLessThanOrEqual(0)

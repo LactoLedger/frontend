@@ -44,7 +44,7 @@ export default function StaffShell() {
   // One aside, two looks: a slim top bar plus a bottom nav on phones, a dark sidebar from md up.
   return (
     <div className="flex min-h-screen flex-col md:flex-row">
-      <aside className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-white px-4 py-2 md:min-h-screen md:w-56 md:shrink-0 lg:w-64 md:flex-col md:flex-nowrap md:items-stretch md:justify-start md:gap-0 md:border-b-0 md:bg-secondary md:p-0">
+      <aside className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-white px-4 py-2 md:sticky md:top-0 md:h-dvh md:self-start md:w-56 md:shrink-0 lg:w-64 md:flex-col md:flex-nowrap md:items-stretch md:justify-start md:gap-0 md:border-b-0 md:bg-secondary md:p-0">
         <div className="min-w-0 md:border-b md:border-white/10 md:px-6 md:py-6">
           <p className="text-lg font-bold tracking-tight text-primary md:text-xl md:text-white">LactoLedger</p>
           {center ? (
@@ -78,7 +78,7 @@ export default function StaffShell() {
         </div>
         <nav
           aria-label="Main"
-          className="fixed inset-x-0 bottom-0 z-10 border-t border-border bg-white md:static md:order-2 md:flex-1 md:border-t-0 md:bg-transparent md:px-3 md:py-4"
+          className="fixed inset-x-0 bottom-0 z-10 border-t border-border bg-white md:static md:order-2 md:min-h-0 md:flex-1 md:overflow-y-auto md:border-t-0 md:bg-transparent md:px-3 md:py-4"
         >
           <ul className="flex md:flex-col md:gap-1">
             {navItems.map((item) => (
