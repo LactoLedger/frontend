@@ -36,7 +36,7 @@ export default function PhoneTypeForm({ farmer, onUpdated, onNotFound }: Props) 
   }
 
   return (
-    <section aria-labelledby="phone-type-heading" className="space-y-2">
+    <section aria-labelledby="phone-type-heading" className="max-w-3xl space-y-2">
       <h3 id="phone-type-heading" className="font-bold">
         Change phone type
       </h3>
@@ -50,7 +50,7 @@ export default function PhoneTypeForm({ farmer, onUpdated, onNotFound }: Props) 
       <FormMessage tone={message?.tone}>{message?.text}</FormMessage>
       <button
         type="button"
-        className="btn btn-primary"
+        className="btn btn-primary w-full sm:w-auto"
         disabled={submitting || !online}
         onClick={() => void handleSave()}
       >
