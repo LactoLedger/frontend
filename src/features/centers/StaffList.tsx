@@ -37,9 +37,9 @@ export default function StaffList({ centerId, params, version, onParams }: Staff
         Staff/Admin accounts
       </h2>
       {error && (
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
           <FormMessage>Could not load the accounts. {error}</FormMessage>
-          <button type="button" className="btn btn-secondary" onClick={reload}>
+          <button type="button" className="btn btn-secondary w-full sm:w-auto" onClick={reload}>
             Try again
           </button>
         </div>
@@ -57,7 +57,7 @@ export default function StaffList({ centerId, params, version, onParams }: Staff
           <tbody>
             {items.map((account) => (
               <tr key={account.staffId}>
-                <td data-label="Username">{account.username}</td>
+                <td data-label="Username" className="min-w-0 [overflow-wrap:anywhere]">{account.username}</td>
                 <td data-label="Role">{staffRoleLabel(account.role)}</td>
               </tr>
             ))}
