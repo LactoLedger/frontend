@@ -144,9 +144,12 @@ body {
   }
 }
 .responsive-table { width: 100%; border-collapse: collapse; }
-.responsive-table th { text-align: left; padding: 0.75rem 0.5rem; font-size: 0.7rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.02em; color: #6b7280; background: #f9fafb; }
-.responsive-table td { padding: 0.875rem 0.5rem; border-top: 1px solid #f3f4f6; }
-.responsive-table tbody tr:hover { background: #f9fafb; }
+/* Desktop-only cell styling: unscoped, it came after the phone block and overrode the phone card padding. */
+@media (min-width: 48rem) {
+  .responsive-table th { text-align: left; padding: 0.75rem 0.5rem; font-size: 0.7rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.02em; color: #6b7280; background: #f9fafb; }
+  .responsive-table td { padding: 0.875rem 0.5rem; border-top: 1px solid #f3f4f6; }
+  .responsive-table tbody tr:hover { background: #f9fafb; }
+}
 .aggregate-table tbody tr:hover { background: transparent; }
 .aggregate-table tbody th[scope="row"] { text-transform: none; font-size: inherit; font-weight: 600; letter-spacing: normal; color: inherit; background: transparent; border-top: 1px solid #f3f4f6; padding: 0.875rem 0.5rem; }
 @media (max-width: 47.99rem) {
@@ -158,3 +161,21 @@ body {
 @media (min-width: 48rem) {
   .responsive-table { background: #fff; border-radius: var(--radius-card); box-shadow: var(--shadow-card); overflow: hidden; border: 1px solid var(--color-border); }
 }
+
+/*
+ * Container-query variant (REQ-NF-USAB-4.1): a table that needs more room than the viewport width suggests
+ * (the sidebar takes 224px from 768px) switches to the card layout by the width of ITS container, not the
+ * screen. Wrap the table in .rt-container. In px on purpose: rem in a container query follows the 18px root,
+ * not the 16px used by the media queries above.
+ */
+.rt-container { container: rt / inline-size; }
+@container rt (max-width: 647.98px) {
+  .rt-container .responsive-table { display: block; background: transparent; border: 0; border-radius: 0; box-shadow: none; overflow: visible; }
+  .rt-container .responsive-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .rt-container .responsive-table tbody { display: block; }
+  .rt-container .responsive-table tr { display: block; margin-bottom: 0.5rem; padding: 0.5rem 0.75rem; background: #fff; border: 1px solid var(--color-border); border-radius: var(--radius-card); box-shadow: var(--shadow-card); }
+  .rt-container .responsive-table tbody tr:hover { background: #fff; }
+  .rt-container .responsive-table td { display: block; padding: 0.15rem 0; border-top: 0; }
+  .rt-container .responsive-table td[data-label]::before { content: attr(data-label) ": "; font-weight: 600; }
+}
+
