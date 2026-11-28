@@ -120,6 +120,13 @@ const invalid = () => fail(400, "Invalid request");
 const byteLength = (text: string) => new TextEncoder().encode(text).length;
 const isText = (value: unknown): value is string => typeof value === "string";
 
+// Mirrors the server: spaces, hyphens and a leading "+" are ignored, and 947XXXXXXXX equals 07XXXXXXXX.
+// The Farmer search is an EXACT match (SRS 4.3.4, ADR-0015 D1), never a prefix match.
+export function canonicalMobile(value: string): string {
+  const digits = value.replace(/[\s-]/g, "").replace(/^\+/, "");
+  return /^94\d{9}$/.test(digits) ? `0${digits.slice(2)}` : digits;
+}
+
 function farmerRecord(farmer: MockFarmer) {
   return {
     farmerId: farmer.farmerId,
@@ -392,14 +399,14 @@ export const handlers = [
       limit < 1 ||
       limit > 100 ||
       search.length > 20 ||
-      (sort !== "mobileNumber" && sort !== "createdAt") ||
+      sort !== "createdAt" || // mobile numbers are encrypted: the real backend answers 400 to any other sort
       (order !== "asc" && order !== "desc")
     ) {
       return invalid();
     }
     const direction = order === "desc" ? -1 : 1;
     const matching = db.farmers
-      .filter((farmer) => farmer.mobileNumber.startsWith(search))
+      .filter((farmer) => search === "" || canonicalMobile(farmer.mobileNumber) === canonicalMobile(search))
       .sort((a, b) => {
         const left = String(a[sort as keyof MockFarmer] ?? "");
         const right = String(b[sort as keyof MockFarmer] ?? "");
