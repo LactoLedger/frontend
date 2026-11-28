@@ -56,41 +56,58 @@ describe("Farmer list (REQ-FUNC-FARMCC.5, REQ-NF-PERF-1.4)", () => {
     await waitFor(() => expect(screen.getAllByRole("button", { name: MOBILE_BUTTON })).toHaveLength(5));
   });
 
-  it("searches by mobile-number prefix, debounced into one request, and resets to page 1", async () => {
+  it("searches by the full mobile number, debounced into one request, and resets to page 1", async () => {
     const user = await open("/farmers?page=2");
     await screen.findByText("Page 2 of 2");
     seen.length = 0;
-    await user.type(field("Search by mobile number"), "07712340");
-    await waitFor(() => expect(currentLocation()).toContain("search=07712340"));
-    await waitFor(() => expect(screen.getAllByRole("button", { name: MOBILE_BUTTON })).toHaveLength(15));
+    const number = MOCK_FARMERS[4].mobileNumber;
+    await user.type(field("Search by mobile number"), number);
+    await waitFor(() => expect(currentLocation()).toContain(`search=${number}`));
+    await waitFor(() => expect(screen.getAllByRole("button", { name: MOBILE_BUTTON })).toHaveLength(1));
     expect(currentLocation()).toContain("page=1");
     const searched = farmerListRequests().filter((r) => r.url.includes("search="));
-    expect(searched).toHaveLength(1); // typed 8 characters, one request after the pause
-    expect(searched[0].url).toContain("search=07712340");
+    expect(searched).toHaveLength(1); // typed 10 characters, one request after the pause
+    expect(searched[0].url).toContain(`search=${number}`);
   });
 
-  it("sorts by mobile number, low to high, on the server", async () => {
+  it("shows how to search, and has no Sort by control", async () => {
+    await open();
+    await screen.findByText("Page 1 of 2");
+    expect(screen.getByText("Type the full mobile number.")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Sort by")).not.toBeInTheDocument();
+  });
+
+  it("orders by registration date: Oldest first and Newest first, on the server", async () => {
     const user = await open();
     await screen.findByText("Page 1 of 2");
-    await user.selectOptions(field("Sort by"), "mobileNumber");
+    expect(field("Order")).toHaveValue("desc");
+    expect(within(field("Order")).getByRole("option", { name: "Oldest first" })).toHaveValue("asc");
+    expect(within(field("Order")).getByRole("option", { name: "Newest first" })).toHaveValue("desc");
+    seen.length = 0;
     await user.selectOptions(field("Order"), "asc");
-    await waitFor(() => expect(currentLocation()).toMatch(/sort=mobileNumber/));
-    expect(currentLocation()).toMatch(/order=asc/);
-    const lowest = MOCK_FARMERS.map((f) => f.mobileNumber).sort()[0];
-    await waitFor(() => expect(screen.getAllByRole("button", { name: MOBILE_BUTTON })[0]).toHaveTextContent(lowest));
+    await waitFor(() => expect(currentLocation()).toMatch(/order=asc/));
+    await waitFor(() => expect(farmerListRequests().at(-1)?.url).toMatch(/sort=createdAt.*order=asc|order=asc.*sort=createdAt/));
+    expect(farmerListRequests().every((r) => !r.url.includes("mobileNumber"))).toBe(true);
   });
 
   it("restores the place from the URL (refresh and Back keep the place)", async () => {
-    await open("/farmers?page=2&limit=20&sort=mobileNumber&order=asc");
+    await open("/farmers?page=2&limit=20&order=asc");
     expect(await screen.findByText("Page 2 of 2")).toBeInTheDocument();
-    expect(field("Sort by")).toHaveValue("mobileNumber");
     expect(field("Order")).toHaveValue("asc");
+  });
+
+  it("an old bookmarked ?sort=mobileNumber falls back to createdAt and never reaches the server", async () => {
+    await open("/farmers?page=2&limit=20&sort=mobileNumber&order=asc");
+    expect(await screen.findByText("Page 2 of 2")).toBeInTheDocument(); // would be an error if the server got sort=mobileNumber
+    expect(field("Order")).toHaveValue("asc");
+    expect(farmerListRequests().length).toBeGreaterThan(0);
+    expect(farmerListRequests().every((r) => r.url.includes("sort=createdAt") || !r.url.includes("sort="))).toBe(true);
+    expect(farmerListRequests().some((r) => r.url.includes("mobileNumber"))).toBe(false);
   });
 
   it("falls back to defaults for junk URL params", async () => {
     await open("/farmers?page=-4&limit=7&sort=evil&order=sideways");
     expect(await screen.findByText("Page 1 of 2")).toBeInTheDocument();
-    expect(field("Sort by")).toHaveValue("createdAt");
     expect(field("Order")).toHaveValue("desc");
   });
 
@@ -103,7 +120,9 @@ describe("Farmer list (REQ-FUNC-FARMCC.5, REQ-NF-PERF-1.4)", () => {
 
   it("shows an empty state for a search with no match", async () => {
     await open("/farmers?search=0999");
-    expect(await screen.findByText("No Farmers match this search.")).toBeInTheDocument();
+    expect(
+      await screen.findByText("No Farmer has this mobile number. Check that you typed the full number."),
+    ).toBeInTheDocument();
   });
 
   it("shows an inline error with Try again", async () => {
