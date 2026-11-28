@@ -7,7 +7,7 @@ import InquiryList from "../../features/inquiries/InquiryList";
 export default function InquiriesPage() {
   const { center } = useAuth();
   return (
-    <main className="!mx-0 !max-w-2xl space-y-6">
+    <main className="!mx-0 !max-w-6xl space-y-6">
       <div>
         <h1 className="page-title">Inquiries</h1>
         {center && (
