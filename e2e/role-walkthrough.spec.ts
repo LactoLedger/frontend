@@ -402,22 +402,21 @@ test.describe('D. Farmers', () => {
       await expect(page).toHaveURL(/limit=50/)
       await expect(page).not.toHaveURL(/page=2/)
       await expect(rows(page)).toHaveCount(25)
-      await page.getByLabel('Sort by').selectOption('mobileNumber')
-      // Wait for the URL between the two changes: two changes in the same render loses the first (RW-BUG-03).
-      await expect(page).toHaveURL(/sort=mobileNumber/)
+      await expect(page.getByLabel('Sort by')).toHaveCount(0) // mobile numbers are encrypted: only registration date
       await page.getByLabel('Order').selectOption('asc')
       await expect(page).toHaveURL(/order=asc/)
-      await expect(rows(page).first()).toContainText('0712345195')
+      const oldest = await rows(page).first().textContent()
       await page.getByLabel('Order').selectOption('desc')
-      await expect(rows(page).first()).toContainText('0771234098')
-      // Search by mobile prefix (debounced).
+      await expect(page).toHaveURL(/order=desc/)
+      await expect(rows(page).first()).not.toHaveText(oldest ?? '')
+      // Search is an EXACT mobile-number match (debounced): a prefix finds nothing.
       await page.getByLabel('Search by mobile number').fill('07712340')
       await expect(page).toHaveURL(/search=07712340/)
-      await expect(rows(page)).toHaveCount(15)
+      await expect(page.getByText('No Farmer has this mobile number. Check that you typed the full number.')).toBeVisible()
       await page.getByLabel('Search by mobile number').fill('0771234007')
       await expect(rows(page)).toHaveCount(1)
       await page.getByLabel('Search by mobile number').fill('9999')
-      await expect(page.getByText('No Farmers match this search.')).toBeVisible()
+      await expect(page.getByText('No Farmer has this mobile number. Check that you typed the full number.')).toBeVisible()
       // The state survives a reload (the session is restored from IndexedDB).
       await page.getByLabel('Search by mobile number').fill('0771234007')
       await expect(rows(page)).toHaveCount(1)
