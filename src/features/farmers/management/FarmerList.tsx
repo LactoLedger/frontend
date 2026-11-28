@@ -72,7 +72,8 @@ export default function FarmerList({ params, version, selectedId, onParams, onSe
       <h2 id="farmer-list-heading" className="text-lg font-bold text-secondary">
         Registered Farmers
       </h2>
-      <div className="grid gap-3 md:grid-cols-2">
+      {/* Only the search field has a hint, so on a row the inputs are bottom-aligned (equal heights = equal tops). */}
+      <div className="grid gap-3 sm:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] sm:items-end">
         <TextField
           label="Search by mobile number"
           hint="Type the full mobile number."
@@ -109,41 +110,43 @@ export default function FarmerList({ params, version, selectedId, onParams, onSe
       )}
 
       {items.length > 0 && (
-        <table className="responsive-table" aria-busy={loading}>
-          <thead>
-            <tr>
-              <th scope="col">Mobile number</th>
-              <th scope="col">Phone</th>
-              <th scope="col">Registration</th>
-              <th scope="col">Payment</th>
-            </tr>
-          </thead>
-          <tbody>
-            {items.map((farmer) => (
-              <tr key={farmer.farmerId}>
-                <td>
-                  <button
-                    type="button"
-                    className="btn btn-secondary"
-                    aria-current={selectedId === farmer.farmerId ? "true" : undefined}
-                    onClick={() => onSelect(farmer.farmerId)}
-                  >
-                    {farmer.mobileNumber}
-                  </button>
-                </td>
-                <td data-label="Phone">{phoneTypeLabel(farmer.phoneType)}</td>
-                <td data-label="Registration">
-                  {farmer.registrationComplete ? (
-                    <StatusChip tone="success">Registration complete</StatusChip>
-                  ) : (
-                    <StatusChip tone="warning">Consent not recorded</StatusChip>
-                  )}
-                </td>
-                <td data-label="Payment">{farmer.bankDisbursementEligible ? "Bank and cash" : "Cash only"}</td>
+        <div className="rt-container">
+          <table className="responsive-table" aria-busy={loading}>
+            <thead>
+              <tr>
+                <th scope="col">Mobile number</th>
+                <th scope="col">Phone</th>
+                <th scope="col">Registration</th>
+                <th scope="col">Payment</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {items.map((farmer) => (
+                <tr key={farmer.farmerId}>
+                  <td>
+                    <button
+                      type="button"
+                      className="btn btn-secondary"
+                      aria-current={selectedId === farmer.farmerId ? "true" : undefined}
+                      onClick={() => onSelect(farmer.farmerId)}
+                    >
+                      {farmer.mobileNumber}
+                    </button>
+                  </td>
+                  <td data-label="Phone">{phoneTypeLabel(farmer.phoneType)}</td>
+                  <td data-label="Registration">
+                    {farmer.registrationComplete ? (
+                      <StatusChip tone="success">Registration complete</StatusChip>
+                    ) : (
+                      <StatusChip tone="warning">Consent not recorded</StatusChip>
+                    )}
+                  </td>
+                  <td data-label="Payment">{farmer.bankDisbursementEligible ? "Bank and cash" : "Cash only"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
 
       <Pagination
