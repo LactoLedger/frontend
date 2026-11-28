@@ -78,11 +78,11 @@ export default function CreateStaffForm({ centerId, onCreated }: Props) {
   }
 
   return (
-    <section aria-labelledby="create-staff-heading" className="space-y-3">
+    <section aria-labelledby="create-staff-heading" className="space-y-3 card p-4 sm:p-5">
       <h3 id="create-staff-heading" className="text-lg font-bold">
         Create Staff/Admin account
       </h3>
-      <form noValidate onSubmit={(event) => void handleSubmit(event)} className="space-y-3">
+      <form noValidate onSubmit={(event) => void handleSubmit(event)} className="max-w-3xl space-y-3">
         <TextField
           label="Username"
           value={username}
@@ -135,7 +135,7 @@ export default function CreateStaffForm({ centerId, onCreated }: Props) {
         />
         <FormMessage>{formError}</FormMessage>
         <FormMessage tone="success">{created ? `Account created for ${created}.` : null}</FormMessage>
-        <button type="submit" className="btn btn-primary" disabled={submitting || !online}>
+        <button type="submit" className="btn btn-primary w-full sm:w-auto" disabled={submitting || !online}>
           {submitting ? "Creating…" : "Create account"}
         </button>
       </form>
