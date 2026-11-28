@@ -73,7 +73,7 @@ export default function BankDetailsForm({ farmer, onUpdated, onNotFound }: Props
   }
 
   return (
-    <section aria-labelledby="bank-heading" className="space-y-3">
+    <section aria-labelledby="bank-heading" className="max-w-3xl space-y-3">
       <h3 id="bank-heading" className="font-bold">
         {replacing ? "Replace bank details" : "Add bank details"}
       </h3>
@@ -120,7 +120,7 @@ export default function BankDetailsForm({ farmer, onUpdated, onNotFound }: Props
           autoComplete="off"
         />
         <FormMessage>{formError}</FormMessage>
-        <button type="submit" className="btn btn-primary" disabled={submitting || !online}>
+        <button type="submit" className="btn btn-primary w-full sm:w-auto" disabled={submitting || !online}>
           {submitting ? "Saving…" : replacing ? "Replace bank details" : "Add bank details"}
         </button>
       </form>
