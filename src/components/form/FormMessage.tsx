@@ -17,7 +17,7 @@ export default function FormMessage({ tone = "error", children }: FormMessagePro
         ? "bg-success-tint text-success"
         : "bg-primary-tint text-secondary";
   return (
-    <p role={tone === "error" ? "alert" : "status"} className={`rounded-md p-3 ${style}`}>
+    <p role={tone === "error" ? "alert" : "status"} className={`break-words rounded-md p-3 ${style}`}>
       {children}
     </p>
   );
