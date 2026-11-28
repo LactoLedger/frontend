@@ -44,9 +44,9 @@ export default function InquiryList() {
         Inquiries from Farmers
       </h2>
       {error && (
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
           <FormMessage>Could not load the Inquiries. {error}</FormMessage>
-          <button type="button" className="btn btn-secondary" onClick={reload}>
+          <button type="button" className="btn btn-secondary w-full sm:w-auto" onClick={reload}>
             Try again
           </button>
         </div>
@@ -59,19 +59,19 @@ export default function InquiryList() {
           const inquiry = replied[loadedItem.inquiryId] ?? loadedItem;
           const done = isReplied(inquiry);
           return (
-            <li key={loadedItem.inquiryId} className="space-y-2 card p-5">
+            <li key={loadedItem.inquiryId} className="space-y-2 card p-4 sm:p-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="font-medium">
+                <p className="min-w-0 break-words font-medium">
                   Farmer {mobileById.get(inquiry.farmerId) ?? "not in the saved list"}
                 </p>
                 {done ? <StatusChip tone="success">Replied</StatusChip> : <StatusChip tone="warning">Open</StatusChip>}
               </div>
               <p className="text-sm text-secondary">Submitted {formatTime(inquiry.submissionTimestamp)}</p>
-              <p>{inquiry.inquiryText}</p>
+              <p className="max-w-3xl [overflow-wrap:anywhere]">{inquiry.inquiryText}</p>
               {done && (
-                <div className="rounded-md bg-primary-tint p-3">
+                <div className="min-w-0 max-w-3xl rounded-md bg-primary-tint p-3">
                   <p className="text-sm text-secondary">Reply sent {formatTime(inquiry.replyTimestamp)}</p>
-                  <p>{inquiry.replyText}</p>
+                  <p className="[overflow-wrap:anywhere]">{inquiry.replyText}</p>
                 </div>
               )}
               {notices[loadedItem.inquiryId] && (
