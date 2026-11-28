@@ -57,7 +57,7 @@ export default function ReplyComposer({ inquiryId, onReplied, onUnknownOutcome }
   }
 
   return (
-    <div className="space-y-2">
+    <div className="max-w-3xl space-y-2">
       <TextAreaField
         label="Your reply"
         value={text}
@@ -74,17 +74,17 @@ export default function ReplyComposer({ inquiryId, onReplied, onUnknownOutcome }
       {confirming ? (
         <div role="group" aria-label="Confirm reply" className="space-y-2 rounded-md bg-accent-tint p-3">
           <p>Send this reply by SMS? It cannot be edited afterwards.</p>
-          <div className="flex gap-2">
-            <button type="button" className="btn btn-primary" disabled={submitting || !online} onClick={() => void handleSend()}>
+          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+            <button type="button" className="btn btn-primary w-full sm:w-auto" disabled={submitting || !online} onClick={() => void handleSend()}>
               {submitting ? "Sending…" : "Yes, send"}
             </button>
-            <button type="button" className="btn btn-secondary" disabled={submitting} onClick={() => setConfirming(false)}>
+            <button type="button" className="btn btn-secondary w-full sm:w-auto" disabled={submitting} onClick={() => setConfirming(false)}>
               Cancel
             </button>
           </div>
         </div>
       ) : (
-        <button type="button" className="btn btn-primary" disabled={!online} onClick={handleAsk}>
+        <button type="button" className="btn btn-primary w-full sm:w-auto" disabled={!online} onClick={handleAsk}>
           Send reply
         </button>
       )}
