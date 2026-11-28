@@ -1,5 +1,6 @@
 import { http, HttpResponse } from 'msw'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
+import { setTokenGetter } from '../../api/http'
 import { server } from '../../mocks/server'
 import { seedSession } from '../../test/renderApp'
 import { farmerCache } from './farmerCache'
@@ -64,6 +65,31 @@ describe('farmerCache', () => {
 })
 
 describe('refreshFarmerCache', () => {
+  afterEach(() => setTokenGetter(() => null))
+
+  it('asks for createdAt ascending, 100 per page (the only sort the backend accepts)', async () => {
+    await seedSession()
+    const queries: URLSearchParams[] = []
+    server.use(
+      http.get('*/api/v1/farmers', ({ request }) => {
+        const url = new URL(request.url)
+        queries.push(url.searchParams)
+        return pageResponse(Number(url.searchParams.get('page')), 1, 1)
+      }),
+    )
+    await refreshFarmerCache('c-1')
+    expect(queries).toHaveLength(1)
+    expect(queries[0].get('limit')).toBe('100')
+    expect(queries[0].get('sort')).toBe('createdAt')
+    expect(queries[0].get('order')).toBe('asc')
+  })
+
+  it('downloads the whole list from a server that follows the contract (sort=mobileNumber is a 400)', async () => {
+    setTokenGetter(() => 'mock-token') // the default handler checks the caller
+    expect(await refreshFarmerCache('c-1')).toBe(25)
+    expect(await farmerCache.getAll()).toHaveLength(25)
+  })
+
   it('pages through all pages, stops at totalPages, and replaces on success', async () => {
     await seedSession()
     const pages: number[] = []
