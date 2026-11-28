@@ -15,7 +15,7 @@ export interface ListFarmersParams {
   page?: number;
   limit?: number;
   search?: string;
-  sort?: "mobileNumber" | "createdAt";
+  sort?: "createdAt"; // the server rejects any other sort: mobile numbers are encrypted (ADR-0015 D1)
   order?: "asc" | "desc";
   signal?: AbortSignal;
 }
