@@ -22,8 +22,8 @@ export async function refreshFarmerCache(
     const { data, meta } = await listFarmers({
       page,
       limit: PAGE_LIMIT,
-      sort: 'mobileNumber',
-      order: 'asc',
+      sort: 'createdAt', // the only sort the backend accepts (mobile numbers are encrypted)
+      order: 'asc', // new registrations land at the end, so paging stays stable
       signal,
     })
     for (const farmer of data) {
