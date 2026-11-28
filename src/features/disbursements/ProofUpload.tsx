@@ -25,7 +25,7 @@ interface Picked {
 }
 
 const BUTTON =
-  "btn btn-secondary inline-flex min-h-[44px] cursor-pointer items-center has-[:focus-visible]:outline-[3px] has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent";
+  "btn btn-secondary inline-flex min-h-[44px] w-full sm:w-auto cursor-pointer items-center has-[:focus-visible]:outline-[3px] has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent";
 
 // The preview is an object URL created in an effect and revoked in its cleanup, so it is revoked
 // when the file is replaced or removed and when the component unmounts. It is never stored.
@@ -37,7 +37,7 @@ function Preview({ file }: { file: Blob }) {
     if (imageRef.current) imageRef.current.src = url;
     return () => URL.revokeObjectURL(url);
   }, [file]);
-  return <img ref={imageRef} alt="Preview of the chosen image" className="max-h-48 rounded-md" />;
+  return <img ref={imageRef} alt="Preview of the chosen image" className="h-auto max-h-48 max-w-full rounded-md" />;
 }
 
 // The Proof of Payment file is financial data (REQ-FUNC-PDPA.1/.4): it stays in memory only. The
@@ -78,9 +78,9 @@ export default function ProofUpload({ legend, onChange, disabled, error, firstIn
   const errorId = `${id}-error`;
 
   return (
-    <fieldset disabled={disabled} aria-describedby={shownError ? errorId : undefined} className="space-y-2">
+    <fieldset disabled={disabled} aria-describedby={shownError ? errorId : undefined} className="min-w-0 space-y-2">
       <legend className="font-medium">{legend}</legend>
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
         <label className={BUTTON}>
           Take a photo
           <input
@@ -106,12 +106,12 @@ export default function ProofUpload({ legend, onChange, disabled, error, firstIn
         {shownError}
       </p>
       {picked && (
-        <div className="space-y-2 rounded-md bg-primary-tint p-3">
+        <div className="min-w-0 space-y-2 rounded-md bg-primary-tint p-3">
           <p>
             {PROOF_KIND_LABEL[picked.kind]}, {formatFileSize(picked.file.size)}
           </p>
           {picked.kind !== "pdf" && <Preview file={picked.file} />}
-          <button type="button" className="btn btn-secondary" onClick={handleRemove}>
+          <button type="button" className="btn btn-secondary w-full sm:w-auto" onClick={handleRemove}>
             Remove file
           </button>
         </div>
