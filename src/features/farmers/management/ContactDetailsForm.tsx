@@ -41,7 +41,7 @@ export default function ContactDetailsForm({ farmer, onUpdated, onNotFound }: Pr
   }
 
   return (
-    <section aria-labelledby="contact-heading" className="space-y-2">
+    <section aria-labelledby="contact-heading" className="max-w-3xl space-y-2">
       <h3 id="contact-heading" className="font-bold">
         Contact details
       </h3>
@@ -59,7 +59,7 @@ export default function ContactDetailsForm({ farmer, onUpdated, onNotFound }: Pr
       <FormMessage tone={message?.tone}>{message?.text}</FormMessage>
       <button
         type="button"
-        className="btn btn-primary"
+        className="btn btn-primary w-full sm:w-auto"
         disabled={submitting || !online}
         onClick={() => void handleSave()}
       >
