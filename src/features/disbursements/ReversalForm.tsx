@@ -111,7 +111,7 @@ export default function ReversalForm({ record, onCreated, onRecordChanged, onUnk
   }
 
   return (
-    <section aria-label="Create Reversal" className="space-y-3 card p-5">
+    <section aria-label="Create Reversal" className="space-y-3 card p-4 sm:p-5">
       <h3 className="text-lg font-bold text-primary">Create Reversal</h3>
       <TextAreaField
         label="Reason for the Reversal"
@@ -142,17 +142,17 @@ export default function ReversalForm({ record, onCreated, onRecordChanged, onUnk
       {confirming ? (
         <div role="group" aria-label="Confirm Reversal" className="space-y-2 rounded-md bg-accent-tint p-3">
           <p>Create this Reversal now?</p>
-          <div className="flex gap-2">
-            <button type="button" className="btn btn-primary" disabled={submitting || !online} onClick={() => void handleCreate()}>
+          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+            <button type="button" className="btn btn-primary w-full sm:w-auto" disabled={submitting || !online} onClick={() => void handleCreate()}>
               {submitting ? "Creating…" : "Yes, create Reversal"}
             </button>
-            <button type="button" className="btn btn-secondary" disabled={submitting} onClick={() => setConfirming(false)}>
+            <button type="button" className="btn btn-secondary w-full sm:w-auto" disabled={submitting} onClick={() => setConfirming(false)}>
               Cancel
             </button>
           </div>
         </div>
       ) : (
-        <button type="button" className="btn btn-primary" disabled={!online} onClick={handleAsk}>
+        <button type="button" className="btn btn-primary w-full sm:w-auto" disabled={!online} onClick={handleAsk}>
           Create Reversal
         </button>
       )}
