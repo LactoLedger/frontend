@@ -33,6 +33,12 @@ const FARMERS = Array.from({ length: 8 }, (_, i) => ({
   createdAt: '2026-01-15T08:00:00Z',
 }))
 
+// Spaces, hyphens and a leading "+" are ignored; 947XXXXXXXX equals 07XXXXXXXX (like the backend).
+function canonicalMobile(value) {
+  const digits = value.replace(/[\s-]/g, '').replace(/^\+/, '')
+  return /^94\d{9}$/.test(digits) ? `0${digits.slice(2)}` : digits
+}
+
 let intakes = new Map() // key -> { bodyJson, record, dropped }
 let stats = { received: 0, created: 0, replayed: 0, conflicts: 0, duplicatesCreated: 0 }
 let createdPerKey = new Map()
@@ -275,8 +281,11 @@ const server = createServer(async (req, res) => {
     if (!authorized(req)) return fail(res, 401, 'Invalid or expired authentication token')
     const page = Math.max(1, Number(url.searchParams.get('page') ?? 1) || 1)
     const limit = Math.min(100, Math.max(1, Number(url.searchParams.get('limit') ?? 20) || 20))
-    const search = url.searchParams.get('search') ?? ''
-    const matching = FARMERS.filter((f) => f.mobileNumber.startsWith(search))
+    // Same contract as the backend (ADR-0015 D1): only sort=createdAt, and an EXACT mobile-number search.
+    const sort = url.searchParams.get('sort') ?? 'createdAt'
+    if (sort !== 'createdAt') return fail(res, 400, 'Invalid request')
+    const search = canonicalMobile(url.searchParams.get('search') ?? '')
+    const matching = FARMERS.filter((f) => search === '' || f.mobileNumber === search)
     const start = (page - 1) * limit
     return ok(res, matching.slice(start, start + limit), {
       total: matching.length,
