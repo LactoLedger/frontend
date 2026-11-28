@@ -46,7 +46,7 @@ export default function ConsentPanel({ farmerId, mobileNumber, onConsented }: Co
   return (
     <section
       aria-labelledby={`consent-${farmerId}`}
-      className="space-y-3 rounded-md border border-border bg-accent-tint p-4"
+      className="max-w-3xl space-y-3 rounded-md border border-border bg-accent-tint p-4"
     >
       <h3 id={`consent-${farmerId}`} className="font-bold">
         Registration is not complete: record the signed paper consent
@@ -63,7 +63,7 @@ export default function ConsentPanel({ farmerId, mobileNumber, onConsented }: Co
       <FormMessage>{error}</FormMessage>
       <button
         type="button"
-        className="btn btn-primary"
+        className="btn btn-primary w-full sm:w-auto"
         disabled={!signed || submitting || !online}
         onClick={() => void handleRecord()}
       >
