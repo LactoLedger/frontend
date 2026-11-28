@@ -102,7 +102,7 @@ export default function DisbursementsView() {
         <div>
           <button
             type="button"
-            className="btn btn-primary"
+            className="btn btn-primary w-full sm:w-auto"
             disabled={!online}
             onClick={() => {
               setJustCreated(null);
@@ -134,7 +134,7 @@ export default function DisbursementsView() {
             Disbursement recorded for {amountText(justCreated)}. Next, upload the Proof of Payment.
           </FormMessage>
           <ProofUploadStep record={justCreated} onRecordChanged={(record) => remember(record, true)} />
-          <button type="button" className="btn btn-secondary" onClick={() => setJustCreated(null)}>
+          <button type="button" className="btn btn-secondary w-full sm:w-auto" onClick={() => setJustCreated(null)}>
             Do this later
           </button>
         </section>
@@ -158,13 +158,17 @@ export default function DisbursementsView() {
         <h2 id="disbursement-list-heading" className="text-lg font-bold text-secondary">
           Disbursements
         </h2>
-        <div className="grid gap-3 sm:grid-cols-2">
+        {/* The Farmer filter label wraps, so the two stack until there is room for one line each (xl). */}
+        <div className="grid grid-cols-1 gap-3 xl:grid-cols-[minmax(0,16rem)_minmax(0,1fr)]">
+          {/* FarmerCombobox gives its label mb-1; match it so both inputs start at the same height. */}
+          <div className="xl:[&_label]:mb-1">
           <SelectField
             label="Show"
             value={status}
             options={[{ value: "", label: "All" }, ...STATUS_OPTIONS]}
             onChange={(value) => update({ status: value, page: 1 })}
           />
+          </div>
           <div>
             <FarmerCombobox
               label="Farmer filter (type the last digits of the mobile number)"
@@ -180,7 +184,7 @@ export default function DisbursementsView() {
               inputRef={farmerFilterRef}
             />
             {farmerId && (
-              <button type="button" className="btn btn-secondary" onClick={() => update({ farmer: null, page: 1 })}>
+              <button type="button" className="btn btn-secondary mt-2 w-full sm:w-auto" onClick={() => update({ farmer: null, page: 1 })}>
                 Clear Farmer filter
               </button>
             )}
@@ -188,9 +192,9 @@ export default function DisbursementsView() {
         </div>
 
         {error && (
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
             <FormMessage>Could not load the Disbursements. {error}</FormMessage>
-            <button type="button" className="btn btn-secondary" onClick={reload}>
+            <button type="button" className="btn btn-secondary w-full sm:w-auto" onClick={reload}>
               Try again
             </button>
           </div>
