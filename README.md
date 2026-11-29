@@ -31,7 +31,7 @@ npx vitest run src/features   # a single folder
 
 ### Dev proxy
 
-The backend has no CORS config yet. In dev, `VITE_API_BASE_URL` is left empty so the app calls `/api` on its own origin and Vite proxies it to `VITE_DEV_API_PROXY_TARGET` (default `http://localhost:8080`). Production sets `VITE_API_BASE_URL` explicitly (CORS is a backend concern).
+`VITE_API_BASE_URL` is left empty, in dev and in production, so the app calls `/api` on its own origin. In dev, Vite proxies it to `VITE_DEV_API_PROXY_TARGET` (default `http://localhost:8080`). In production one Caddy serves the app and proxies `/api` to the backend (same origin, no CORS).
 
 ### Mock mode (dev only)
 
@@ -211,6 +211,44 @@ npm run verify:all      # npm run verify, then npm run e2e
 ### Aggregator smoke test against a LOCAL backend (not part of `npm run verify`)
 
 `npm run smoke:aggregate` (`scripts/smoke-aggregate.mjs`) checks the three aggregate routes, the 400/401 rules and the 403 boundary (the Aggregator token on `/api/v1/farmers`, `/api/v1/inquiries` and `POST /api/v1/intakes`) against a real backend. It refuses to run unless `SMOKE_API_BASE` is localhost, 127.0.0.1 or [::1]. Set `SMOKE_API_BASE`, `SMOKE_AGG_USER`, `SMOKE_AGG_PASS` (and optionally `SMOKE_STAFF_USER`, `SMOKE_STAFF_PASS`) in your shell; run it with no variables to see the usage. It never prints tokens, passwords or response bodies. No Aggregator can be provisioned yet (TBD-18): add a row to `aggregator_management_official` in a LOCAL database only, with a bcrypt hash made locally, never committed and never in a shared database. See `docs/test-reports/aggregator-walkthrough.md`.
+
+## CI/CD
+
+Node version: `.nvmrc` (24.21.0). The workflows read it.
+
+Workflows (`.github/workflows/`):
+
+- `frontend-ci` (pull request to `main`, push to `main`, manual):
+  - `build-and-test`: `npm ci`, lint, `npm run test:run`, build with an empty `VITE_API_BASE_URL`, `check:dist`, build the web image and run the smoke script on it, upload `dist/` as artifact `dist` (7 days).
+  - `dependency-audit`: runs `dependency-audit.yml`.
+  - `publish-image`: only on `main`, after both jobs pass. Downloads the tested `dist/` (no rebuild) and pushes `ghcr.io/<lowercase owner>/lactoledger-frontend:<full commit SHA>` for linux/amd64. There is no `latest` tag.
+- `dependency-audit` (weekly, manual, and called by `frontend-ci`): `npm audit --audit-level=high`.
+- `e2e` (manual only, not a required check): Playwright with Chromium. Reports are kept 7 days.
+
+Run the same checks locally:
+
+```
+npm run lint
+npm run test:run
+npm run build        # production: leave VITE_API_BASE_URL empty
+npm run check:dist
+docker build -t lactoledger-frontend:local .
+bash scripts/smoke-web-image.sh lactoledger-frontend:local   # Git Bash on Windows, needs Docker
+```
+
+The image is Caddy (alpine) serving `dist/`. Headers and caching live in `docker/lactoledger-web.caddy` (snippet `lactoledger_web`). `docker/Caddyfile` is only for local and CI runs; infrastructure imports the snippet in its own Caddyfile.
+
+Dependency policy:
+
+- `npm audit` fails the check on high or critical findings.
+- Fix by updating the package first. If that is not possible, pin a fixed version with `overrides` in `package.json`.
+- If the advisory affects only dev dependencies and has no fix, a reviewed PR may change the audit to `--omit=dev`. Record the advisory ID, the reason and the review date in this section.
+- A finding in a runtime dependency is never suppressed.
+
+Limits:
+
+- The workflows are unproven until the first GitHub run.
+- Branch protection (required checks) on a Free organization works only for public repos.
 
 ## Stages
 
