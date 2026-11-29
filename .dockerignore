@@ -1,0 +1,4 @@
+# Allow only the built app and the web server config.
+*
+!dist/
+!docker/
