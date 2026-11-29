@@ -32,7 +32,9 @@ They could NOT read a full bank account number (the server never returns one aft
 
 Defences in the code: no `dangerouslySetInnerHTML`, no `eval`, all text rendered through React, bodies built field by field from validated values, no third-party scripts. The main remaining defence is a strict Content-Security-Policy (next section).
 
-## 4. Recommended production headers (reverse proxy)
+## 4. Production headers (Caddy)
+
+The headers below are now set in `docker/lactoledger-web.caddy`. The CSP is still Report-Only (plus an enforced `frame-ancestors 'none'`) and UNVERIFIED in a real browser.
 
 Derived from what the built app actually loads (`dist/index.html`, the manifest and `sw.js`): one module script and one stylesheet from the same origin, a manifest, icons, a same-origin Service Worker, `fetch` calls to the API, and `blob:` URLs for the Proof of Payment image preview. There are no inline scripts and no inline `<style>` blocks in `dist/index.html`, and no `style=` props in the source.
 
@@ -57,13 +59,13 @@ Cross-Origin-Opener-Policy: same-origin
 Permissions-Policy: geolocation=(), microphone=(), payment=()
 ```
 
-- Replace `https://api.example.org` with the real API origin (`VITE_API_BASE_URL`). If the API is served from the same origin through the proxy, use `'self'` only.
+- Production is same origin (Caddy proxies `/api`), so the snippet uses `connect-src 'self'` only. `https://api.example.org` above is an example for a separate API origin.
 - **UNVERIFIED:** the policy has not been enforced against the running app in a real browser. Deploy it first as `Content-Security-Policy-Report-Only` and read the reports before enforcing. In particular check: React setting inline styles through the DOM (allowed by CSP when done through CSSOM, blocked when done through the `style` attribute: no `style=` props exist in the source, but this was not checked in a browser), the Workbox Service Worker, and `blob:` previews.
 - **UNVERIFIED:** `Permissions-Policy` does not list `camera`. "Take a photo" uses `<input type="file" capture>`, which opens the phone's camera app and does not call `getUserMedia`; whether any browser asks for a camera permission in this flow was not verified on a device.
 - Caching of the static files: `Cache-Control: no-cache` for `/index.html`, `/sw.js` and `/manifest.webmanifest` (so an update is noticed), `Cache-Control: public, max-age=31536000, immutable` for `/assets/*` (hashed file names). Serve `/sw.js` from the site root with a JavaScript MIME type.
 - The API should send `Cache-Control: no-store` on every authenticated response (backend).
 - CORS (backend): allow the app origin and the request headers `Authorization`, `Content-Type`, `Idempotency-Key` and `X-Recorded-At`. In dev and in `vite preview` the `/api` proxy makes requests same-origin, so this is not exercised there.
-- Upload limits (backend and proxy): raise Spring's multipart limits and Nginx `client_max_body_size` to at least `PROOF_MAX_BYTES` (10 MB, an assumption), and make sure the proxy timeouts allow the 120 s `UPLOAD_TIMEOUT_MS`.
+- Upload limits (backend and proxy): raise Spring's multipart limits and the Caddy request body limit (set by infrastructure) to at least the client limit, and make sure the proxy timeouts allow the 120 s `UPLOAD_TIMEOUT_MS`. The client allows 10 MB (`PROOF_MAX_BYTES`, an assumption) but the backend default `PROOF_MAX_BYTES` is 5 MB. This mismatch is TBD-29 and stays open; no limit was changed.
 
 ## 5. What logout (and expiry, and a 401) clears
 
