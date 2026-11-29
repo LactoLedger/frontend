@@ -1,0 +1,17 @@
+# Default config for local and CI runs only.
+# Infrastructure mounts its own Caddyfile, imports lactoledger-web.caddy and
+# uses the lactoledger_web snippet inside its non-API handle block.
+{
+	auto_https off
+}
+
+import /etc/caddy/lactoledger-web.caddy
+
+:80 {
+	handle /api/* {
+		respond 404
+	}
+	handle {
+		import lactoledger_web
+	}
+}
