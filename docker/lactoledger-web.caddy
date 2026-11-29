@@ -6,8 +6,10 @@
 		root * /srv
 		encode zstd gzip
 
+		# Separate directive: "-Server" inside the block below would defer the whole block.
+		header -Server
+
 		header {
-			-Server
 			Strict-Transport-Security "max-age={$HSTS_MAX_AGE_SECONDS:31536000}; includeSubDomains"
 			X-Content-Type-Options "nosniff"
 			Referrer-Policy "no-referrer"
@@ -37,8 +39,13 @@
 		header @sw Content-Type "text/javascript; charset=utf-8"
 
 		# SPA fallback for app routes. Never for /assets (a missing asset is a real 404).
-		@app_route not path /assets/*
-		try_files @app_route {path} /index.html
+		@app_route {
+			not path /assets/*
+			file {
+				try_files {path} /index.html
+			}
+		}
+		rewrite @app_route {http.matchers.file.relative}
 
 		file_server
 	}

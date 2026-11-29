@@ -106,7 +106,7 @@ UID_NOW="$(docker exec "$NAME" sh -c "awk '/^Uid:/ {print \$2}' /proc/1/status" 
 [ "$UID_NOW" = "10001" ] || fail "process user: expected 10001, got '$UID_NOW'"
 
 # Same command as HEALTHCHECK in the Dockerfile.
-docker exec "$NAME" wget -q -O /dev/null http://localhost:2019/config/ || fail "healthcheck command failed"
+docker exec "$NAME" wget -q -O /dev/null http://127.0.0.1:2019/config/ || fail "healthcheck command failed"
 
 if [ "$FAILED" != 0 ]; then
   docker logs "$NAME" >&2 || true
