@@ -62,14 +62,16 @@ export default defineConfig({
       stdout: 'pipe',
     },
     {
-      command: 'node scripts/dev-mock.mjs --port 5174 --strictPort --host localhost',
+      // --bypass-lock: Vite 8.4.0 refuses a second dev server for the same project.
+      command: 'node scripts/dev-mock.mjs --port 5174 --strictPort --host localhost --bypass-lock',
       url: `${MOCK}/`,
       reuseExistingServer: !CI,
       timeout: 120_000,
     },
     {
       // Only for the session-expiry tests of project `roles`: a separate server so .env is never touched.
-      command: 'node scripts/dev-mock.mjs --port 5175 --strictPort --host localhost',
+      // --bypass-lock: Vite 8.4.0 refuses a second dev server for the same project.
+      command: 'node scripts/dev-mock.mjs --port 5175 --strictPort --host localhost --bypass-lock',
       url: `${MOCK_SHORT}/`,
       reuseExistingServer: !CI,
       timeout: 120_000,
