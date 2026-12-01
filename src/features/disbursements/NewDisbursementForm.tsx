@@ -15,6 +15,7 @@ import FarmerCombobox from "../farmers/FarmerCombobox";
 import type { SelectedFarmer } from "../farmers/selectedFarmer";
 import type { useFarmerLookup } from "../farmers/useFarmerLookup";
 import { useIntentKey } from "../shared/intentKey";
+import { useCenterCadence } from "./useCenterCadence";
 import { classifyWriteError } from "../shared/writeOutcome";
 import {
   todayLocalIsoDate,
@@ -25,6 +26,25 @@ import {
   validateFrequency,
   validateMethod,
 } from "./disbursementValidation";
+
+// A 400 means "bank not eligible" or "invalid request" (incl. a cadence mismatch); never read the message.
+async function explainRefusal(
+  farmerId: string,
+  method: DisbursementMethod,
+  sent: FrequencyContext,
+  reloadCadence: () => Promise<FrequencyContext | null>,
+): Promise<"bank" | "cadence" | "other"> {
+  try {
+    if (method === "BANK") {
+      const detail = await getFarmer(farmerId);
+      if (!detail.bankDisbursementEligible) return "bank";
+    }
+    const current = await reloadCadence();
+    return current && current !== sent ? "cadence" : "other";
+  } catch {
+    return "other";
+  }
+}
 
 type Field = "farmer" | "method" | "amount" | "date" | "frequency";
 const FIELD_ORDER: readonly Field[] = ["farmer", "method", "amount", "date", "frequency"];
@@ -55,7 +75,8 @@ export default function NewDisbursementForm({ lookup, onCreated, onUnknownOutcom
   const [method, setMethod] = useState<string | null>(null);
   const [amount, setAmount] = useState("");
   const [date, setDate] = useState(() => todayLocalIsoDate(new Date()));
-  const [frequency, setFrequency] = useState<string | null>(null);
+  const { cadence, reload, retry } = useCenterCadence();
+  const frequency = cadence.state === "ready" ? cadence.value : null;
   const [formError, setFormError] = useState<string | null>(null);
 
   const farmerRef = useRef<HTMLInputElement | null>(null);
@@ -120,6 +141,7 @@ export default function NewDisbursementForm({ lookup, onCreated, onUnknownOutcom
       ]),
     );
     if (!ok || !farmer || !method || !frequency) return;
+    const sentFrequency = frequency;
 
     const selected = farmer;
     const request = toDisbursementRequest({
@@ -127,7 +149,7 @@ export default function NewDisbursementForm({ lookup, onCreated, onUnknownOutcom
       method: method as DisbursementMethod,
       amount,
       date,
-      frequencyContext: frequency as FrequencyContext,
+      frequencyContext: sentFrequency,
     });
 
     await run(async () => {
@@ -148,15 +170,20 @@ export default function NewDisbursementForm({ lookup, onCreated, onUnknownOutcom
         }
         intent.release(); // a definitive answer: the next attempt is a new intent
         if (outcome === "unauthorized") setFormError("Your session has ended. Log in again.");
-        else if (status === 400 && request.method === "BANK") {
-          form.setError("method", "This Farmer cannot be paid by bank yet");
+        else if (status === 400) {
+          const refusal = await explainRefusal(selected.farmerId, request.method, request.frequencyContext, reload);
+          if (refusal === "bank") {
+            setEligibility("not-eligible");
+            setMethod(null);
+            form.setError("method", "This Farmer cannot be paid by bank yet");
+          } else if (refusal === "cadence") {
+            setFormError("The payment frequency of this Collection Center has changed. Check it and save again.");
+          } else setFormError("Not saved. Check your entries and try again. Your entries are kept.");
         } else if (status === 409) form.setError("amount", describeApiError(caught));
         else if (status === 403) {
           setFormError("Only a Collection Center Admin can record a Disbursement for a Farmer of this Collection Center.");
         } else if (status === 404) {
           setFormError("This Farmer was not found. Refresh the Farmer list and try again.");
-        } else if (status === 400) {
-          setFormError("Not saved. Check your entries and try again. Your entries are kept.");
         } else setFormError("Not saved. Try again. Your entries are kept.");
       }
     });
@@ -257,19 +284,31 @@ export default function NewDisbursementForm({ lookup, onCreated, onUnknownOutcom
 
         <RadioGroupField
           legend="Payment frequency"
-          hint="How often this Collection Center pays Farmers"
+          hint={
+            cadence.state === "ready"
+              ? "How often this Collection Center pays Farmers"
+              : cadence.state === "loading"
+                ? "Checking the payment frequency…"
+                : undefined
+          }
           value={frequency}
+          disabled
           options={[
             { value: "WEEKLY", label: "Weekly" },
             { value: "MONTHLY", label: "Monthly" },
           ]}
-          onChange={(value) => {
-            setFrequency(value);
-            form.onChange("frequency", validateFrequency(value));
-          }}
+          onChange={() => undefined}
           error={form.errors.frequency ?? null}
           firstInputRef={form.ref("frequency")}
         />
+        {cadence.state === "failed" && (
+          <div className="space-y-2">
+            <FormMessage>Could not load the payment frequency.</FormMessage>
+            <button type="button" className="btn btn-secondary" onClick={() => void retry()}>
+              Try again
+            </button>
+          </div>
+        )}
 
         <FormMessage>{formError}</FormMessage>
         <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">

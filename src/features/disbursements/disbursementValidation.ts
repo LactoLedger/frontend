@@ -36,7 +36,7 @@ export function validateMethod(value: string | null): string | null {
 }
 
 export function validateFrequency(value: string | null): string | null {
-  return value === 'WEEKLY' || value === 'MONTHLY' ? null : 'Choose Weekly or Monthly.'
+  return value === 'WEEKLY' || value === 'MONTHLY' ? null : 'The payment frequency is not loaded. Try again.'
 }
 
 export function validateDisputeReason(text: string): string | null {

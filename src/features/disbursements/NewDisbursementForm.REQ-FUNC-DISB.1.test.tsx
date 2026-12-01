@@ -39,7 +39,7 @@ async function fillCash(user: Awaited<ReturnType<typeof openForm>>["user"], form
   await waitFor(() => expect(cash).toBeEnabled());
   await user.click(cash);
   await user.type(within(form).getByLabelText("Amount"), amount);
-  await user.click(within(form).getByRole("radio", { name: "Weekly" }));
+  await waitFor(() => expect(within(form).getByRole("radio", { name: "Weekly" })).toBeChecked());
 }
 
 describe("New Disbursement form (REQ-FUNC-DISB.1, .2)", () => {
@@ -58,11 +58,12 @@ describe("New Disbursement form (REQ-FUNC-DISB.1, .2)", () => {
     expect(screen.queryByText(/transaction|wallet|customer|gateway/i)).not.toBeInTheDocument();
   });
 
-  it("REQ-FUNC-DISB.1: method and frequency have no preselection; the date defaults to the local date", async () => {
+  it("REQ-FUNC-DISB.1: method has no preselection; the date defaults to the local date", async () => {
     const { form } = await openForm();
-    for (const name of ["Bank", "Cash", "Weekly", "Monthly"]) {
+    for (const name of ["Bank", "Cash"]) {
       expect(within(form).getByRole("radio", { name })).not.toBeChecked();
     }
+    await waitFor(() => expect(within(form).getByRole("radio", { name: "Weekly" })).toBeChecked());
     expect(within(form).getByLabelText("Date of payment")).toHaveValue(todayLocalIsoDate(new Date()));
     expect(within(form).getByLabelText("Amount")).toHaveValue("");
     expect(within(form).getByText("How often this Collection Center pays Farmers")).toBeInTheDocument();
@@ -124,7 +125,6 @@ describe("New Disbursement form (REQ-FUNC-DISB.1, .2)", () => {
     expect(within(form).getByLabelText("Amount")).toHaveAccessibleDescription(
       "Enter the amount, more than 0, with at most 2 digits after the dot.",
     );
-    expect(within(form).getByText("Choose Weekly or Monthly.")).toBeInTheDocument();
     expect(within(form).getByRole("combobox")).toHaveFocus();
     expect(calls).toHaveLength(0);
 
@@ -188,9 +188,11 @@ describe("New Disbursement form (REQ-FUNC-DISB.1, .2)", () => {
     const bankFarmer = db.farmers.find((f) => f.farmerId === FARMER_OTHER.farmerId)!;
     bankFarmer.accountNumber = "12345678901";
     server.use(
-      http.post(CREATE, () =>
-        HttpResponse.json({ success: false, error: "Farmer is not eligible for Bank Disbursement" }, { status: 400 }),
-      ),
+      http.post(CREATE, () => {
+        // The Farmer lost the bank details after the form loaded them.
+        bankFarmer.accountNumber = null;
+        return HttpResponse.json({ success: false, error: "Farmer is not eligible for Bank Disbursement" }, { status: 400 });
+      }),
     );
     const { user, form } = await openForm();
     await chooseFarmer(user, form, FARMER_OTHER.mobileNumber);
@@ -198,7 +200,6 @@ describe("New Disbursement form (REQ-FUNC-DISB.1, .2)", () => {
     await waitFor(() => expect(bank).toBeEnabled());
     await user.click(bank);
     await user.type(within(form).getByLabelText("Amount"), "10");
-    await user.click(within(form).getByRole("radio", { name: "Monthly" }));
     await user.click(within(form).getByRole("button", { name: "Record Disbursement" }));
     expect(await within(form).findByText("This Farmer cannot be paid by bank yet")).toBeInTheDocument();
   });

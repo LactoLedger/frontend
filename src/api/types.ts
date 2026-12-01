@@ -27,6 +27,8 @@ export interface CollectionCenter {
   collectionCenterId: string
   name: string
   region: string
+  /** Optional: a cached session may predate this field. */
+  disbursementFrequency?: FrequencyContext
 }
 
 export type PhoneType = 'FEATURE_PHONE' | 'SMARTPHONE'

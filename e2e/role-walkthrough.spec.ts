@@ -771,7 +771,6 @@ test.describe('F. Disbursements', () => {
     await expect(form).toContainText('Record a payment you have already made. LactoLedger does not send money.')
     await form.getByRole('button', { name: 'Record Disbursement' }).click()
     await expect(form.getByText('Choose a Farmer.')).toBeVisible()
-    await expect(form.getByText('Choose Weekly or Monthly.')).toBeVisible()
     await expect(form.getByText(AMOUNT_MSG)).toBeVisible()
 
     await form.getByRole('combobox').click()
@@ -792,7 +791,8 @@ test.describe('F. Disbursements', () => {
     await form.getByLabel('Date of payment').fill('2026-03-15')
     await form.getByRole('radio', { name: 'Cash' }).check()
     await form.getByLabel('Amount').fill('500.25')
-    await form.getByRole('radio', { name: 'Weekly' }).check()
+    await expect(form.getByRole('radio', { name: 'Weekly' })).toBeChecked() // the Center's cadence, locked
+    await expect(form.getByRole('radio', { name: 'Weekly' })).toBeDisabled()
     await form.getByRole('button', { name: 'Record Disbursement' }).click()
     await expect(page.getByText('Disbursement recorded for 500.25. Next, upload the Proof of Payment.')).toBeVisible()
     const create = apiRequests.findLast((request) => request.method === 'POST' && request.url.endsWith('/api/v1/disbursements'))!
@@ -827,7 +827,6 @@ test.describe('F. Disbursements', () => {
     await expect(form.getByRole('radio', { name: 'Bank' })).toBeEnabled()
     await form.getByRole('radio', { name: 'Bank' }).check()
     await form.getByLabel('Amount').fill('250')
-    await form.getByRole('radio', { name: 'Monthly' }).check()
     await form.getByRole('button', { name: 'Record Disbursement' }).click()
     await expect(page.getByText('Disbursement recorded for 250.')).toBeVisible()
   })
@@ -843,7 +842,6 @@ test.describe('F. Disbursements', () => {
     await page.getByRole('option', { name: /0771234014/ }).click()
     await form.getByRole('radio', { name: 'Cash' }).check()
     await form.getByLabel('Amount').fill('999999')
-    await form.getByRole('radio', { name: 'Weekly' }).check()
     await form.getByRole('button', { name: 'Record Disbursement' }).click()
     await expect(form.getByText(/exceeds|balance/i).first()).toBeVisible()
     expect(await createdCount(page)).toBe(0)
@@ -862,7 +860,6 @@ test.describe('F. Disbursements', () => {
     await page.getByRole('option', { name: /0771234014/ }).click()
     await form.getByRole('radio', { name: 'Cash' }).check()
     await form.getByLabel('Amount').fill('888888')
-    await form.getByRole('radio', { name: 'Weekly' }).check()
     await form.getByRole('button', { name: 'Record Disbursement' }).click()
     await expect(form.getByText('We could not confirm that this was saved. Check the list before trying again.')).toBeVisible()
     // The list was reloaded for this Farmer and shows the record the server really has, once.

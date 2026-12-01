@@ -218,6 +218,8 @@ export const db: {
   dropNextResponse: boolean;
   /** Tests/dev: the NEXT valid aggregate GET answers with this status (e.g. 500), then it resets. */
   failNextAggregate: number | null;
+  /** The Collection Center's configured cadence (REQ-FUNC-DISB.11). */
+  disbursementFrequency: "WEEKLY" | "MONTHLY";
 } = {
   farmers: [],
   staff: [],
@@ -229,6 +231,7 @@ export const db: {
   createdCount: 0,
   dropNextResponse: false,
   failNextAggregate: null,
+  disbursementFrequency: "WEEKLY",
 };
 
 export function resetMockDb(): void {
@@ -242,6 +245,7 @@ export function resetMockDb(): void {
   db.createdCount = 0;
   db.dropNextResponse = false;
   db.failNextAggregate = null;
+  db.disbursementFrequency = "WEEKLY";
 }
 
 resetMockDb();

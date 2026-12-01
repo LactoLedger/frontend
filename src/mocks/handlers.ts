@@ -323,7 +323,7 @@ export const handlers = [
 
   http.get("*/api/v1/collection-centers", ({ request }) => {
     if (!callerOf(request)) return unauthorized();
-    return ok([MOCK_CENTER], { total: 1, page: 1, limit: 20, totalPages: 1 });
+    return ok([{ ...MOCK_CENTER, disbursementFrequency: db.disbursementFrequency }], { total: 1, page: 1, limit: 20, totalPages: 1 });
   }),
 
   // Admin only. The created center is NOT visible to its creator and has no Admin yet (TBD-18).
@@ -335,12 +335,14 @@ export const handlers = [
     const name = isText(body?.name) ? body.name.trim() : "";
     const region = isText(body?.region) ? body.region.trim() : "";
     if (!name || name.length > 150 || !region || region.length > 100) return invalid();
-    return ok({ collectionCenterId: `mock-center-${db.staff.length + 100}`, name, region }, null, 201);
+    return ok({ collectionCenterId: `mock-center-${db.staff.length + 100}`, name, region, disbursementFrequency: "MONTHLY" }, null, 201);
   }),
 
   http.get("*/api/v1/collection-centers/:id", ({ request, params }) => {
     if (!callerOf(request)) return unauthorized();
-    return params.id === MOCK_CENTER.collectionCenterId ? ok(MOCK_CENTER) : notFound();
+    return params.id === MOCK_CENTER.collectionCenterId
+      ? ok({ ...MOCK_CENTER, disbursementFrequency: db.disbursementFrequency })
+      : notFound();
   }),
 
   http.get("*/api/v1/collection-centers/:id/staff", ({ request, params }) => {
@@ -681,7 +683,7 @@ export const handlers = [
       !(body.amount > 0) ||
       !isText(body.date) ||
       !/^\d{4}-\d{2}-\d{2}$/.test(body.date) ||
-      (body.frequencyContext !== "WEEKLY" && body.frequencyContext !== "MONTHLY")
+      body.frequencyContext !== db.disbursementFrequency
     ) {
       return invalid();
     }
@@ -700,7 +702,7 @@ export const handlers = [
       status: "INITIATED",
       initiatingStaffId: "staff-1",
       date: body.date,
-      frequencyContext: body.frequencyContext,
+      frequencyContext: db.disbursementFrequency,
       disputeReason: null,
       reversalOfDisbursementId: null,
       createdAt: now,
