@@ -5,6 +5,7 @@ import { createReversal } from "../../api/disbursementsApi";
 import { db, disbursementId } from "../../mocks/mockDb";
 import { server } from "../../mocks/server";
 import { currentLocation } from "../../test/renderApp";
+import { formatTime } from "../farmers/management/labels";
 import { REASON_MAX } from "./disbursementValidation";
 import {
   openDisbursements,
@@ -115,7 +116,31 @@ describe("Flag (REQ-FUNC-DISB.6)", () => {
     expect(calls).toHaveLength(0);
   });
 
-  it("400 (no longer CONFIRMED): reloads the record and says what it is now", async () => {
+  it("REQ-FUNC-DISB.6: 400 (bad reason) says so and keeps the reason", async () => {
+    server.use(http.post(FLAG, () => HttpResponse.json({ success: false, error: "x" }, { status: 400 })));
+    const { user, form } = await startFlag();
+    await user.type(within(form).getByLabelText("Reason for the dispute"), "Bad one");
+    await user.click(within(form).getByRole("button", { name: "Flag this Disbursement" }));
+    await user.click(within(form).getByRole("button", { name: "Yes, flag it" }));
+    expect(
+      await within(form).findByText("The server did not accept the reason. Check it and try again."),
+    ).toBeInTheDocument();
+    expect(within(form).getByLabelText("Reason for the dispute")).toHaveValue("Bad one");
+  });
+
+  it("REQ-FUNC-DISB.6: after flagging, the dispute reason survives and the override is gone after a reload", async () => {
+    const { user, form } = await startFlag();
+    await user.type(within(form).getByLabelText("Reason for the dispute"), "Kept reason");
+    await user.click(within(form).getByRole("button", { name: "Flag this Disbursement" }));
+    await user.click(within(form).getByRole("button", { name: "Yes, flag it" }));
+    const details = screen.getByRole("region", { name: "Disbursement details" });
+    expect(await within(details).findByText("Kept reason", { selector: "dd" })).toBeInTheDocument();
+    // the reloaded list replaced the session override: the list row still shows the new status
+    await waitFor(() => expect(screen.getAllByText("Disputed", { selector: "span" }).length).toBeGreaterThan(1));
+    expect(within(details).getByText("Kept reason", { selector: "dd" })).toBeInTheDocument();
+  });
+
+  it("409 (no longer CONFIRMED): reloads the record and says what it is now", async () => {
     const { user, form } = await startFlag();
     db.disbursements[2].status = "DISPUTED";
     await user.type(within(form).getByLabelText("Reason for the dispute"), "Late flag");
@@ -313,20 +338,75 @@ describe("Reversal (REQ-FUNC-DISB.7, .9, .10)", () => {
   });
 });
 
-describe("mock idempotency matches the proposed backend behaviour (ADR-0007 extension)", () => {
-  it("the same key and body replays the original; a second Reversal for the same original is refused (400)", async () => {
+describe("the mock Reversal ignores the Idempotency-Key, like the backend", () => {
+  it("REQ-FUNC-DISB.7: second Reversal 409 with any key", async () => {
     await openDisbursements();
     const input = { reason: "Duplicate", justificationFile: pdfFile() };
-    const first = await createReversal(disbursementId(5), input, "key-aaaaaaaa-0001");
-    const again = await createReversal(disbursementId(5), { reason: "Duplicate", justificationFile: pdfFile() }, "key-aaaaaaaa-0001");
-    expect(again.disbursementId).toBe(first.disbursementId);
+    await createReversal(disbursementId(5), input, "key-aaaaaaaa-0001");
     expect(db.createdCount).toBe(1);
+    for (const key of ["key-aaaaaaaa-0001", "key-bbbbbbbb-0002"]) {
+      await expect(
+        createReversal(disbursementId(5), { reason: "Duplicate", justificationFile: pdfFile() }, key),
+      ).rejects.toMatchObject({ status: 409 });
+    }
+    expect(db.createdCount).toBe(1);
+  });
+
+  it("REQ-FUNC-DISB.7: a Reversal of a record that is not flagged is 400", async () => {
+    await openDisbursements();
     await expect(
-      createReversal(disbursementId(5), { reason: "Duplicate", justificationFile: pdfFile() }, "key-bbbbbbbb-0002"),
+      createReversal(disbursementId(3), { reason: "Not flagged", justificationFile: pdfFile() }, "key-cccccccc-0003"),
     ).rejects.toMatchObject({ status: 400 });
-    await expect(
-      createReversal(disbursementId(5), { reason: "Different reason", justificationFile: pdfFile() }, "key-aaaaaaaa-0001"),
-    ).rejects.toMatchObject({ status: 409 });
-    expect(db.createdCount).toBe(1);
+  });
+});
+
+describe("Reversal 409 and the audit history (REQ-FUNC-DISB.7, .10)", () => {
+  it("REQ-FUNC-DISB.7: a 409 shows the already-exists notice and removes the action", async () => {
+    const { user, details } = await openDetail(4);
+    await user.click(within(details).getByRole("button", { name: "Create Reversal" }));
+    const form = within(details).getByRole("region", { name: "Create Reversal" });
+    // someone else created the Reversal meanwhile
+    db.disbursements.push({
+      ...db.disbursements[3],
+      disbursementId: "eeeeeeee-0000-4000-b000-000000000000",
+      status: "CONFIRMED",
+      disputeReason: null,
+      reversalOfDisbursementId: disbursementId(4),
+    });
+    await user.upload(within(form).getByLabelText("Choose a file"), pdfFile());
+    await within(form).findByText(/PDF document/);
+    await user.click(within(form).getByRole("button", { name: "Create Reversal" }));
+    await user.click(within(form).getByRole("button", { name: "Yes, create Reversal" }));
+    expect(await within(details).findByText("A Reversal already exists for this Disbursement.")).toBeInTheDocument();
+    await waitFor(() =>
+      expect(within(details).queryByRole("button", { name: "Create Reversal" })).not.toBeInTheDocument(),
+    );
+  });
+
+  it("REQ-FUNC-DISB.10: the Admin chain lists later Disbursements of the Farmer, with the matching note", async () => {
+    db.disbursements.push({
+      ...db.disbursements[2],
+      disbursementId: "ffffffff-0000-4000-a000-000000000000",
+      farmerId: db.disbursements[5].farmerId,
+      status: "INITIATED",
+      reversalOfDisbursementId: null,
+      disputeReason: null,
+      createdAt: "2030-01-01T00:00:00.000Z",
+    });
+    const { details } = await openDetail(6);
+    expect(await within(details).findByText(/Later Disbursement ffffffff/)).toBeInTheDocument();
+    expect(within(details).getByText(/matched by Farmer and date only/)).toBeInTheDocument();
+  });
+
+  it("REQ-FUNC-DISB.6: a zone-less createdAt from the server is read as UTC", async () => {
+    const { details } = await openDetail(3);
+    // the mock sends createdAt without a zone suffix (see readView); the db copy has the "Z"
+    expect(await within(details).findByText(formatTime(db.disbursements[2].createdAt))).toBeInTheDocument();
+  });
+
+  it("REQ-FUNC-DISB.10: Staff make no history request and still see Reversed by", async () => {
+    const { details } = await openDetail(6, "COLLECTION_CENTER_STAFF");
+    await within(details).findByText(/Reversed by/);
+    expect(recorder.seen.some((r) => r.url.includes("/history"))).toBe(false);
   });
 });

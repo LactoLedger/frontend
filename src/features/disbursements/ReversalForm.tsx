@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { isApiError } from "../../api/errors";
+import { describeApiError, isApiError } from "../../api/errors";
 import { createReversal, getDisbursement } from "../../api/disbursementsApi";
 import type { Disbursement } from "../../api/types";
 import FormMessage from "../../components/form/FormMessage";
@@ -20,15 +20,17 @@ interface Props {
   onRecordChanged: (record: Disbursement) => void;
   /** Unknown outcome: the parent reloads the list filtered to this Farmer. */
   onUnknownOutcome: (farmerId: string) => void;
+  /** The server says a Reversal already exists (409 and the record is reversed). */
+  onAlreadyReversed: () => void;
 }
 
 // Admin only, DISPUTED/FLAGGED records only (REQ-FUNC-DISB.7, .9, .10).
 // TBD-03: the Reversal is self-approved by the same Admin (DISB.8, currently adopted). There is no
 // second approver step; if TBD-03 is decided otherwise this form gains an approval state.
-// A second Reversal for the same original would double-credit the Ledger, so the same
-// Idempotency-Key is REUSED for any retry after an unknown outcome (and the backend must also make
-// reversal_of_disbursement_id unique).
-export default function ReversalForm({ record, onCreated, onRecordChanged, onUnknownOutcome }: Props) {
+// The backend IGNORES the Idempotency-Key on a Reversal (we still send it): a repeat after a
+// success is a 409 "already reversed", not a replay. After an unknown outcome the Admin checks the
+// list instead of retrying blindly.
+export default function ReversalForm({ record, onCreated, onRecordChanged, onUnknownOutcome, onAlreadyReversed }: Props) {
   const online = useOnlineStatus();
   const { submitting, run } = useSubmitGuard();
   const intent = useIntentKey();
@@ -75,7 +77,7 @@ export default function ReversalForm({ record, onCreated, onRecordChanged, onUnk
         const outcome = classifyWriteError(caught);
         const status = isApiError(caught) ? caught.status : undefined;
         if (outcome === "unknown") {
-          // Keep the key: any retry must be recognised by the server as the same Reversal.
+          // Keep the key (harmless; the server ignores it). A retry may be a 409 if it succeeded.
           setFormError("We could not confirm the Reversal. Check the list before trying again.");
           onUnknownOutcome(record.farmerId);
           return;
@@ -85,13 +87,22 @@ export default function ReversalForm({ record, onCreated, onRecordChanged, onUnk
           return;
         }
         intent.release(); // a definitive 4xx: the next attempt is a new intent
-        if (status === 400) {
+        if (status === 409) {
+          try {
+            const fresh = await getDisbursement(record.disbursementId);
+            onRecordChanged(fresh);
+            if (fresh.reversedByDisbursementId) onAlreadyReversed();
+            else setFormError(describeApiError(caught));
+          } catch {
+            setFormError(describeApiError(caught));
+          }
+        } else if (status === 400) {
           try {
             const fresh = await getDisbursement(record.disbursementId);
             onRecordChanged(fresh);
             setFormError(
               isUnderDispute(fresh.status)
-                ? "The server did not accept the Reversal. Check the reason and the justification file. A Reversal may already exist: check this Farmer's history."
+                ? "The server did not accept the Reversal. Check the reason and the justification file."
                 : "This Disbursement must be flagged before a Reversal can be created.",
             );
           } catch {

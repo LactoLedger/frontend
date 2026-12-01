@@ -194,7 +194,7 @@ function pagedWindow<T>(items: T[], { page, limit }: { page: number; limit: numb
 export const MOCK_BALANCE = "12345.50"; // GET /farmers/:id/ledger always returns this constant
 export const OVER_BALANCE_AMOUNT = "999999"; // POST /disbursements with this amount -> 409
 export const LOST_RESPONSE_AMOUNT = "888888"; // saved, then the connection drops (retry with the same key)
-const MOCK_UPLOAD_MAX_BYTES = 10 * 1024 * 1024; // mirrors PROOF_MAX_BYTES (assumption)
+const MOCK_UPLOAD_MAX_BYTES = 5 * 1024 * 1024; // mirrors PROOF_MAX_BYTES (backend limit, TBD-29)
 
 type UploadProblem = "missing" | "too-large" | "wrong-type" | null;
 
@@ -213,8 +213,32 @@ async function checkUpload(part: FormDataEntryValue | null | undefined): Promise
   return known ? null : "wrong-type";
 }
 
-const fileSignature = (part: FormDataEntryValue | null | undefined) =>
-  part && typeof part !== "string" ? `${part.size}:${part.type}` : null;
+// Read shape (GET list and :id): the record plus reversedByDisbursementId. createdAt is UTC WITHOUT
+// a zone suffix, like the real backend's LocalDateTime.
+function readView(record: MockDisbursement) {
+  const reversal = db.disbursements.find((d) => d.reversalOfDisbursementId === record.disbursementId);
+  return {
+    ...record,
+    reversedByDisbursementId: reversal?.disbursementId ?? null,
+    createdAt: record.createdAt.replace(/Z$/, ""),
+  };
+}
+
+// Write shape (POST/PUT responses): fewer fields. No disputeReason, no createdAt. A Reversal adds
+// reversalOfDisbursementId.
+function writeView(record: MockDisbursement) {
+  return {
+    disbursementId: record.disbursementId,
+    farmerId: record.farmerId,
+    initiatingStaffId: record.initiatingStaffId,
+    method: record.method,
+    amount: record.amount,
+    date: record.date,
+    frequencyContext: record.frequencyContext,
+    status: record.status,
+    ...(record.reversalOfDisbursementId ? { reversalOfDisbursementId: record.reversalOfDisbursementId } : {}),
+  };
+}
 
 export const handlers = [
   ...createAggregateHandlers(aggregatorGuard),
@@ -606,21 +630,23 @@ export const handlers = [
     );
   }),
 
-  // ---- Disbursements (Stage 5). The backend has NO Disbursement or Ledger code yet. ----
+  // ---- Disbursements. These mocks mirror the real backend contract. ----
   // Pricing and Ledger logic live ONLY in the backend. These mocks never compute a balance, never
   // compare an amount to a balance and never change a balance. The only "business" switches:
   //   amount 999999 -> 409 over-balance (Invariant 4), no record is created;
   //   amount 888888 -> LOST RESPONSE: the record is created and stored under the Idempotency-Key,
   //                    but the connection drops. A retry with the SAME key returns it (200).
+  // Reads return more fields than writes (reversedByDisbursementId, disputeReason, createdAt).
+  // A Reversal ignores the Idempotency-Key: a second one is 409.
 
-  // ASSUMED, delete when the backend implements it: balance read. A fixed constant.
+  // Balance read. A fixed constant.
   http.get("*/api/v1/farmers/:id/ledger", ({ request, params }) => {
     if (!callerOf(request)) return unauthorized();
     const farmer = db.farmers.find((f) => f.farmerId === params.id);
     return farmer ? ok({ farmerId: farmer.farmerId, balance: MOCK_BALANCE }) : notFound();
   }),
 
-  // ASSUMED, delete when the backend implements it: list, newest first, scoped by the JWT.
+  // List, newest first, scoped by the JWT.
   http.get("*/api/v1/disbursements", ({ request }) => {
     if (!callerOf(request)) return unauthorized();
     const params = new URL(request.url).searchParams;
@@ -636,18 +662,53 @@ export const handlers = [
             : -1,
       );
     const { data, meta } = paged(matching, params);
-    return ok(data, meta);
+    return ok(data.map(readView), meta);
   }),
 
-  // ASSUMED, delete when the backend implements it: one record.
+  // One record.
   http.get("*/api/v1/disbursements/:id", ({ request, params }) => {
     if (!callerOf(request)) return unauthorized();
     const record = db.disbursements.find((d) => d.disbursementId === params.id);
-    return record ? ok(record) : notFound();
+    return record ? ok(readView(record)) : notFound();
   }),
 
-  // In the SRS (POST /api/v1/disbursements), not built in the backend. Admin only (DISB.1).
-  // The Idempotency-Key header is PROPOSED (ADR-0007 extension). Missing key -> 400.
+  // Audit history. Admin only (Staff 403), limit <= 100. A Reversal id resolves to its original.
+  // SUBSEQUENT_DISBURSEMENT = same Farmer, not a Reversal, created at or after the Reversal
+  // (a heuristic, TBD-31).
+  http.get("*/api/v1/disbursements/:id/history", ({ request, params }) => {
+    const caller = callerOf(request);
+    if (!caller) return unauthorized();
+    if (caller !== "ADMIN") return forbidden();
+    const search = new URL(request.url).searchParams;
+    const limit = Number(search.get("limit") ?? "20");
+    if (!Number.isInteger(limit) || limit < 1 || limit > 100) return invalid();
+    const found = db.disbursements.find((d) => d.disbursementId === params.id);
+    if (!found) return notFound();
+    const original = found.reversalOfDisbursementId
+      ? db.disbursements.find((d) => d.disbursementId === found.reversalOfDisbursementId)
+      : found;
+    if (!original) return notFound();
+    const reversal = db.disbursements.find((d) => d.reversalOfDisbursementId === original.disbursementId);
+    const entry = (role: string, d: MockDisbursement) => ({
+      role,
+      ...writeView(d),
+      disputeReason: d.disputeReason,
+      reversalOfDisbursementId: d.reversalOfDisbursementId,
+    });
+    const entries = [entry("ORIGINAL", original)];
+    if (reversal) {
+      entries.push(entry("REVERSAL", reversal));
+      for (const d of db.disbursements) {
+        if (d.farmerId === original.farmerId && !d.reversalOfDisbursementId && d.createdAt >= reversal.createdAt) {
+          entries.push(entry("SUBSEQUENT_DISBURSEMENT", d));
+        }
+      }
+    }
+    const { data, meta } = paged(entries, search);
+    return ok(data, meta);
+  }),
+
+  // Create. Admin only (DISB.1). Missing Idempotency-Key -> 400.
   http.post("*/api/v1/disbursements", async ({ request }) => {
     const caller = callerOf(request);
     if (!caller) return unauthorized();
@@ -669,7 +730,8 @@ export const handlers = [
       if (earlier.fingerprint !== fingerprint) {
         return fail(409, "Idempotency-Key was already used with a different request");
       }
-      return ok(db.disbursements.find((d) => d.disbursementId === earlier.disbursementId), null, 200);
+      const replay = db.disbursements.find((d) => d.disbursementId === earlier.disbursementId);
+      return ok(replay ? writeView(replay) : replay, null, 200);
     }
 
     const farmer = db.farmers.find((f) => f.farmerId === body.farmerId);
@@ -714,10 +776,11 @@ export const handlers = [
       db.dropNextResponse = false;
       return HttpResponse.error();
     }
-    return ok(record, null, 201);
+    return ok(writeView(record), null, 201);
   }),
 
-  // In the SRS (PUT .../proof-of-payment), not built in the backend. Admin only. multipart `proofFile`.
+  // PUT .../proof-of-payment. Admin only. multipart `proofFile`. Oversize (> 5 MB) is 400 here;
+  // 413 only comes from a proxy.
   http.put("*/api/v1/disbursements/:id/proof-of-payment", async ({ request, params }) => {
     const caller = callerOf(request);
     if (!caller) return unauthorized();
@@ -726,7 +789,7 @@ export const handlers = [
     if (!record) return notFound();
     const form = await request.formData().catch(() => null);
     const fileProblem = form ? await checkUpload(form.get("proofFile")) : "missing";
-    if (fileProblem === "too-large") return fail(413, "Payload too large");
+    if (fileProblem === "too-large") return fail(400, "The Proof of Payment file is larger than 5 MB");
     if (fileProblem) return fail(400, "A valid Proof of Payment file (PDF or image) is required");
     if (record.status !== "INITIATED") {
       return fail(409, "Disbursement is not in a state that accepts Proof of Payment");
@@ -734,10 +797,10 @@ export const handlers = [
     // The server goes INITIATED, PROOF_UPLOADED, CONFIRMED in one call. The Ledger is not simulated.
     record.status = "CONFIRMED";
     record.updatedAt = new Date().toISOString();
-    return ok(record);
+    return ok(writeView(record));
   }),
 
-  // ASSUMED, delete when the backend implements it: flag a CONFIRMED record.
+  // Flag a CONFIRMED record. 400 bad reason, 409 not flaggable.
   http.post("*/api/v1/disbursements/:id/flag", async ({ request, params }) => {
     const caller = callerOf(request);
     if (!caller) return unauthorized();
@@ -747,37 +810,27 @@ export const handlers = [
     const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
     const reason = isText(body?.reason) ? body.reason.trim() : "";
     if (reason === "" || reason.length > 500) return invalid();
-    if (record.status !== "CONFIRMED") return fail(400, "Only a CONFIRMED Disbursement can be flagged");
+    if (record.status !== "CONFIRMED") return fail(409, "Only a CONFIRMED Disbursement can be flagged");
     record.status = "DISPUTED";
     record.disputeReason = reason;
     record.updatedAt = new Date().toISOString();
-    return ok(record);
+    return ok(writeView(record));
   }),
 
-  // In the SRS (POST .../reversal), not built in the backend. Admin only. multipart.
-  // A second Reversal for the same original is refused (400): the REQUIRED backend constraint
-  // (unique reversal_of_disbursement_id), otherwise two Reversals would double-credit the Ledger.
+  // POST .../reversal. Admin only. multipart. Bad reason/file or not flagged -> 400. A second
+  // Reversal for the same original is 409. The Idempotency-Key is IGNORED (no replay): a repeat
+  // after success is a 409.
   http.post("*/api/v1/disbursements/:id/reversal", async ({ request, params }) => {
     const caller = callerOf(request);
     if (!caller) return unauthorized();
     if (caller !== "ADMIN") return forbidden();
     const original = db.disbursements.find((d) => d.disbursementId === params.id);
     if (!original) return notFound();
-    const key = request.headers.get("Idempotency-Key");
-    if (!key) return fail(400, "Idempotency-Key header is required");
     const form = await request.formData().catch(() => null);
     const reasonPart = form?.get("reason");
     const reason = isText(reasonPart) ? reasonPart.trim() : "";
     const fileProblem = form ? await checkUpload(form.get("justificationFile")) : "missing";
-    const fingerprint = JSON.stringify([params.id, reason, form ? fileSignature(form.get("justificationFile")) : null]);
 
-    const earlier = db.idempotency.get(key);
-    if (earlier) {
-      if (earlier.fingerprint !== fingerprint) {
-        return fail(409, "Idempotency-Key was already used with a different request");
-      }
-      return ok(db.disbursements.find((d) => d.disbursementId === earlier.disbursementId), null, 200);
-    }
     if (reason === "" || reason.length > 500 || fileProblem) {
       return fail(400, "A justification file and a reason are required");
     }
@@ -785,7 +838,7 @@ export const handlers = [
       return fail(400, "Disbursement must be flagged before a Reversal can be created");
     }
     if (db.disbursements.some((d) => d.reversalOfDisbursementId === original.disbursementId)) {
-      return fail(400, "A Reversal already exists for this Disbursement");
+      return fail(409, "A Reversal already exists for this Disbursement");
     }
     const now = new Date().toISOString();
     db.createdCount += 1;
@@ -799,11 +852,10 @@ export const handlers = [
       updatedAt: now,
     };
     db.disbursements.push(reversal);
-    db.idempotency.set(key, { fingerprint, disbursementId: reversal.disbursementId });
     if (db.dropNextResponse) {
       db.dropNextResponse = false;
       return HttpResponse.error();
     }
-    return ok(reversal, null, 201);
+    return ok(writeView(reversal), null, 201);
   }),
 ];

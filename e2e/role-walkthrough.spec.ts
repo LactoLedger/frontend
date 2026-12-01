@@ -889,7 +889,7 @@ test.describe('F. Disbursements', () => {
       [FILES.textFile, 'Choose a PDF, JPEG or PNG file.'],
       [FILES.notAProof, 'Choose a PDF, JPEG or PNG file.'], // named .pdf, but the bytes are not a PDF
       [FILES.empty, 'The file is empty.'],
-      [FILES.tooLarge, 'The file is larger than 10 MB.'],
+      [FILES.tooLarge, 'The file is larger than 5 MB.'],
     ]
     for (const [file, message] of refused) {
       await chooseFile(page, 'Upload Proof of Payment', file)

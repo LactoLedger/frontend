@@ -53,6 +53,8 @@ export default function FlagForm({ record, onFlagged, onRecordChanged }: Props) 
             // the status stays as loaded; the message above already says to check
           }
         } else if (status === 400) {
+          setFormError("The server did not accept the reason. Check it and try again.");
+        } else if (status === 409) {
           try {
             const fresh = await getDisbursement(record.disbursementId);
             setFormError(`This Disbursement cannot be flagged now. It is: ${statusLabel(fresh.status)}.`);

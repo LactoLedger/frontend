@@ -55,8 +55,8 @@ describe("inspectProofFile accepts PDF, JPEG and PNG only (REQ-FUNC-DISB.3)", ()
     expect(await inspectProofFile(file([], "empty.pdf", "application/pdf"))).toEqual({ ok: false, reason: "empty" });
   });
 
-  it("accepts exactly PROOF_MAX_BYTES and rejects one byte more (10 MB assumption)", async () => {
-    expect(PROOF_MAX_BYTES).toBe(10 * 1024 * 1024);
+  it("accepts exactly PROOF_MAX_BYTES and rejects one byte more (5 MB, TBD-29)", async () => {
+    expect(PROOF_MAX_BYTES).toBe(5 * 1024 * 1024);
     const exact = new Uint8Array(PROOF_MAX_BYTES);
     exact.set(PDF);
     expect(await inspectProofFile(new File([exact], "big.pdf", { type: "application/pdf" }))).toEqual({

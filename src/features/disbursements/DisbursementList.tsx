@@ -5,8 +5,6 @@ import { amountText, frequencyLabel, methodLabel, shortId } from "./labels";
 
 interface Props {
   items: Disbursement[];
-  /** Every record we know about (loaded page plus records changed in this session). */
-  known: Disbursement[];
   mobileById: Map<string, string>;
   selectedId: string;
   loading: boolean;
@@ -14,13 +12,12 @@ interface Props {
 }
 
 // Each Disbursement is a card, which also reads well on a phone. Everything is shown as received.
-export default function DisbursementList({ items, known, mobileById, selectedId, loading, onSelect }: Props) {
+export default function DisbursementList({ items, mobileById, selectedId, loading, onSelect }: Props) {
   return (
     <ul className="space-y-3" aria-busy={loading}>
       {items.map((record) => {
         const original = record.reversalOfDisbursementId;
-        // Derived from the loaded records only; the detail panel fetches the other side if needed.
-        const reversedBy = known.find((other) => other.reversalOfDisbursementId === record.disbursementId);
+        const reversedBy = record.reversedByDisbursementId;
         return (
           <li key={record.disbursementId} className="space-y-2 card p-4 sm:p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -48,7 +45,7 @@ export default function DisbursementList({ items, known, mobileById, selectedId,
               </div>
             </dl>
             {original && <p className="text-sm">Reverses {shortId(original)}</p>}
-            {reversedBy && <p className="text-sm">Reversed by {shortId(reversedBy.disbursementId)}</p>}
+            {reversedBy && <p className="text-sm">Reversed by {shortId(reversedBy)}</p>}
             <button
               type="button"
               className="btn btn-secondary w-full sm:w-auto"

@@ -65,7 +65,7 @@ Permissions-Policy: geolocation=(), microphone=(), payment=()
 - Caching of the static files: `Cache-Control: no-cache` for `/index.html`, `/sw.js` and `/manifest.webmanifest` (so an update is noticed), `Cache-Control: public, max-age=31536000, immutable` for `/assets/*` (hashed file names). Serve `/sw.js` from the site root with a JavaScript MIME type.
 - The API should send `Cache-Control: no-store` on every authenticated response (backend).
 - CORS (backend): allow the app origin and the request headers `Authorization`, `Content-Type`, `Idempotency-Key` and `X-Recorded-At`. In dev and in `vite preview` the `/api` proxy makes requests same-origin, so this is not exercised there.
-- Upload limits (backend and proxy): raise Spring's multipart limits and the Caddy request body limit (set by infrastructure) to at least the client limit, and make sure the proxy timeouts allow the 120 s `UPLOAD_TIMEOUT_MS`. The client allows 10 MB (`PROOF_MAX_BYTES`, an assumption) but the backend default `PROOF_MAX_BYTES` is 5 MB. This mismatch is TBD-29 and stays open; no limit was changed.
+- Upload limits (backend and proxy): raise Spring's multipart limits and the Caddy request body limit (set by infrastructure) to at least the client limit, and make sure the proxy timeouts allow the 120 s `UPLOAD_TIMEOUT_MS`. The client now allows 5 MB (`PROOF_MAX_BYTES`), matching the backend limit. The backend answers 400 for an oversize file; 413 can only come from the proxy. Confirming 5 MB in the SRS is TBD-29 and stays open.
 
 ## 5. What logout (and expiry, and a 401) clears
 

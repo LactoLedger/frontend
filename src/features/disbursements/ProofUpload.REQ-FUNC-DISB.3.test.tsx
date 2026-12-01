@@ -68,13 +68,13 @@ describe("Proof of Payment (REQ-FUNC-DISB.3, .4, .5)", () => {
     ["an empty file", () => new File([], "empty.pdf", { type: "application/pdf" }), "The file is empty."],
     ["a text file", () => new File(["hello"], "notes.txt", { type: "text/plain" }), "Choose a PDF, JPEG or PNG file."],
     [
-      "a file over 10 MB",
+      "a file over 5 MB",
       () => {
         const bytes = new Uint8Array(PROOF_MAX_BYTES + 1);
         bytes.set(PNG_HEADER);
         return new File([bytes], "big.png", { type: "image/png" });
       },
-      "The file is larger than 10 MB.",
+      "The file is larger than 5 MB.",
     ],
   ])("REQ-FUNC-DISB.3: refuses %s on the device, with no request", async (_name, make, message) => {
     const { user, step } = await openProofStep();
@@ -157,6 +157,17 @@ describe("Proof of Payment (REQ-FUNC-DISB.3, .4, .5)", () => {
     await user.click(await within(step).findByRole("button", { name: "Upload and confirm" }));
     await user.click(within(step).getByRole("button", { name: "Yes, confirm" }));
     expect(await within(step).findByText("This Disbursement was already Confirmed.")).toBeInTheDocument();
+  });
+
+  it("REQ-FUNC-DISB.4: a 409 while still INITIATED shows the server message and that the Disbursement still waits", async () => {
+    server.use(http.put(PROOF, () => HttpResponse.json({ success: false, error: "Balance is too low" }, { status: 409 })));
+    const { user, step } = await openProofStep();
+    await user.upload(pick(step), pngFile());
+    await user.click(await within(step).findByRole("button", { name: "Upload and confirm" }));
+    await user.click(within(step).getByRole("button", { name: "Yes, confirm" }));
+    expect(
+      await within(step).findByText("Balance is too low The Disbursement is still waiting for a Proof of Payment."),
+    ).toBeInTheDocument();
   });
 
   it("REQ-FUNC-DISB.4: a lost reply reloads the record and offers NO blind retry when the status cannot be read", async () => {

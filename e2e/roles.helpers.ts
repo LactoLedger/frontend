@@ -134,7 +134,7 @@ export const FILES = {
   notAProof: { name: 'proof.pdf', mimeType: 'application/pdf', buffer: Buffer.from('this is plain text, not a pdf') },
   textFile: { name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('hello') },
   empty: { name: 'empty.pdf', mimeType: 'application/pdf', buffer: Buffer.alloc(0) },
-  tooLarge: { name: 'big.pdf', mimeType: 'application/pdf', buffer: Buffer.concat([Buffer.from('%PDF-1.4\n'), Buffer.alloc(10 * 1024 * 1024 + 10)]) },
+  tooLarge: { name: 'big.pdf', mimeType: 'application/pdf', buffer: Buffer.concat([Buffer.from('%PDF-1.4\n'), Buffer.alloc(5 * 1024 * 1024 + 10)]) },
 }
 
 /** Picks a file in the n-th file input (0 = camera input, 1 = "Choose a file") inside a region. */

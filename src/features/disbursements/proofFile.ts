@@ -2,9 +2,9 @@
 // The file is financial data (REQ-FUNC-PDPA.1/.4): only a few header bytes are read here, and the
 // file is never stored or logged.
 
-// ASSUMPTION: the SRS gives no maximum size. 10 MB. The backend (Spring multipart, default 1 MB) and
-// its reverse proxy (Nginx client_max_body_size, default 1 MB) must raise their limits to match.
-export const PROOF_MAX_BYTES = 10 * 1024 * 1024
+// The backend limit is 5 MB (TBD-29, still open for the owner to confirm). The backend answers 400
+// for an oversize file; 413 can only come from the reverse proxy and is still handled.
+export const PROOF_MAX_BYTES = 5 * 1024 * 1024
 
 export type ProofKind = 'pdf' | 'jpeg' | 'png'
 
@@ -81,7 +81,7 @@ export async function inspectProofFile(file: File): Promise<ProofInspection> {
 export const PROOF_ERROR_TEXT: Record<'empty' | 'too-large' | 'wrong-type', string> = {
   'wrong-type': 'Choose a PDF, JPEG or PNG file.',
   empty: 'The file is empty.',
-  'too-large': 'The file is larger than 10 MB.',
+  'too-large': 'The file is larger than 5 MB.',
 }
 
 export const PROOF_KIND_LABEL: Record<ProofKind, string> = {

@@ -1,7 +1,7 @@
 import { UPLOAD_TIMEOUT_MS } from "../config/timeouts";
 import { request } from "./http";
 import type { ApiResult } from "./http";
-import type { Disbursement, DisbursementRequest, FarmerBalance } from "./types";
+import type { Disbursement, DisbursementHistoryEntry, DisbursementRequest, FarmerBalance } from "./types";
 
 // Every Disbursement endpoint is isolated in this module. See docs/api-assumptions.md and
 // docs/open-contract-questions.md. Invariant 10: LactoLedger records payments, it never moves money.
@@ -11,12 +11,8 @@ import type { Disbursement, DisbursementRequest, FarmerBalance } from "./types";
 
 const disbursementPath = (id: string) => `/api/v1/disbursements/${encodeURIComponent(id)}`;
 
-/* ------------------------------------------------------------------ */
-/* Defined in the SRS (§4.3.4). Backend NOT implemented yet.           */
-/* ------------------------------------------------------------------ */
-
 // POST /api/v1/disbursements. Admin only. 201 = new Disbursement in INITIATED (the Ledger is NOT
-// changed yet). The Idempotency-Key header is a PROPOSED extension of ADR-0007 (not in the SRS).
+// changed yet). The Idempotency-Key header is sent on create (ADR-0007 extension).
 export async function createDisbursement(
   body: DisbursementRequest,
   idempotencyKey: string,
@@ -50,7 +46,8 @@ export async function uploadProofOfPayment(id: string, file: File): Promise<Disb
 }
 
 // POST /api/v1/disbursements/:id/reversal. multipart/form-data: `justificationFile` + `reason`.
-// 201 = the new Reversal Disbursement linked to the original. Idempotency-Key: PROPOSED (see above).
+// 201 = the new Reversal Disbursement linked to the original. The backend IGNORES Idempotency-Key
+// here (a repeat after success is 409); the header is still sent.
 // TBD-03: the Reversal is self-approved by the same Admin (DISB.8, currently adopted).
 export async function createReversal(
   id: string,
@@ -69,12 +66,8 @@ export async function createReversal(
   return data;
 }
 
-/* ------------------------------------------------------------------ */
-/* ASSUMED (not in the SRS, flagged for the owner).                    */
-/* ------------------------------------------------------------------ */
-
-// ASSUMED: GET /api/v1/disbursements?page&limit&status&farmerId, scoped by the caller's center,
-// newest first.
+// GET /api/v1/disbursements?page&limit&status&farmerId, scoped by the caller's center, newest
+// first. Reads return more fields than writes (TBD-39).
 export function listDisbursements({
   page,
   limit,
@@ -94,14 +87,27 @@ export function listDisbursements({
   return request<Disbursement[]>(`/api/v1/disbursements?${query.toString()}`, { signal });
 }
 
-// ASSUMED: GET /api/v1/disbursements/:id
+// GET /api/v1/disbursements/:id (TBD-39).
 export async function getDisbursement(id: string, signal?: AbortSignal): Promise<Disbursement> {
   const { data } = await request<Disbursement>(disbursementPath(id), { signal });
   return data;
 }
 
-// ASSUMED: POST /api/v1/disbursements/:id/flag, body { reason } (max 500, B.6 dispute_reason
-// VARCHAR(500)). Moves a CONFIRMED record to DISPUTED/FLAGGED and returns the updated record.
+// GET /api/v1/disbursements/:id/history?page&limit. Admin only (Staff gets 403), limit <= 100.
+// A Reversal id resolves to its original.
+export async function getDisbursementHistory(
+  id: string,
+  signal?: AbortSignal,
+): Promise<DisbursementHistoryEntry[]> {
+  const { data } = await request<DisbursementHistoryEntry[]>(
+    `${disbursementPath(id)}/history?page=1&limit=100`,
+    { signal },
+  );
+  return data;
+}
+
+// POST /api/v1/disbursements/:id/flag, body { reason } (max 500). Moves a CONFIRMED record to
+// DISPUTED and returns the updated record. 400 bad reason, 409 not flaggable.
 export async function flagDisbursement(id: string, reason: string): Promise<Disbursement> {
   const { data } = await request<Disbursement>(`${disbursementPath(id)}/flag`, {
     method: "POST",

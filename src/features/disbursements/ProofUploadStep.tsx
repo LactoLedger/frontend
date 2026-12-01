@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { isApiError } from "../../api/errors";
+import { describeApiError, isApiError } from "../../api/errors";
 import { getDisbursement, uploadProofOfPayment } from "../../api/disbursementsApi";
 import type { Disbursement } from "../../api/types";
 import FormMessage from "../../components/form/FormMessage";
@@ -105,15 +105,21 @@ export default function ProofUploadStep({ record, onRecordChanged, onConfirmed }
           }
         } else if (status === 409) {
           const fresh = await reload();
+          // 409 is "not awaiting proof" OR "balance too low": the re-read tells which.
           setNotice(
             fresh?.status === "CONFIRMED"
               ? { tone: "success", text: "This Disbursement was already Confirmed." }
-              : {
-                  tone: "error",
-                  text: fresh
-                    ? `This Disbursement no longer accepts a Proof of Payment. It is now: ${statusLabel(fresh.status)}.`
-                    : "This Disbursement does not accept a Proof of Payment now. Check the status.",
-                },
+              : fresh?.status === "INITIATED"
+                ? {
+                    tone: "error",
+                    text: `${describeApiError(caught)} The Disbursement is still waiting for a Proof of Payment.`,
+                  }
+                : {
+                    tone: "error",
+                    text: fresh
+                      ? `This Disbursement no longer accepts a Proof of Payment. It is now: ${statusLabel(fresh.status)}.`
+                      : "This Disbursement does not accept a Proof of Payment now. Check the status.",
+                  },
           );
         } else if (status === 413) {
           setNotice({ tone: "error", text: "File too large. Choose a smaller file." });

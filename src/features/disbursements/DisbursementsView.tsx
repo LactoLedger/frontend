@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { listDisbursements } from "../../api/disbursementsApi";
 import type { Disbursement } from "../../api/types";
 import { useAuth } from "../../auth/useAuth";
@@ -28,7 +28,7 @@ interface Query {
 
 // Invariant 8: only page, limit, status and farmerId are sent. The backend scopes by the caller's
 // JWT, so no Collection Center id is ever in a URL or a body.
-const fetchPage = (query: Query, signal: AbortSignal) =>
+const requestPage = (query: Query, signal: AbortSignal) =>
   listDisbursements({
     page: query.page,
     limit: query.limit,
@@ -58,6 +58,18 @@ export default function DisbursementsView() {
     [lookup.farmers],
   );
 
+  // Records changed or created in this session are merged over the loaded copy (write responses
+  // are smaller than reads) until a later list load succeeds.
+  const [changed, setChanged] = useState<Record<string, Disbursement>>({});
+  const fetchPage = useCallback(
+    (query: Query, signal: AbortSignal) =>
+      requestPage(query, signal).then((result) => {
+        if (!signal.aborted) setChanged({});
+        return result;
+      }),
+    [],
+  );
+
   const { items, meta, loading, error, reload } = usePagedResource(fetchPage, {
     page: params.page,
     limit: params.limit,
@@ -65,28 +77,35 @@ export default function DisbursementsView() {
     farmerId,
   });
 
-  // Records changed or created in this session replace the loaded copy until the next reload.
-  const [changed, setChanged] = useState<Record<string, Disbursement>>({});
+  // Bumped on every record change and unknown outcome: the open detail panel re-reads the record.
+  const [refreshCount, setRefreshCount] = useState(0);
   const [showForm, setShowForm] = useState(false);
   const [justCreated, setJustCreated] = useState<Disbursement | null>(null);
   const farmerFilterRef = useRef<HTMLInputElement | null>(null);
 
-  const shownItems = items.map((item) => changed[item.disbursementId] ?? item);
+  const shownItems = items.map((item) =>
+    changed[item.disbursementId] ? { ...item, ...changed[item.disbursementId] } : item,
+  );
   const known = useMemo(() => {
     const byId = new Map<string, Disbursement>();
     for (const item of items) byId.set(item.disbursementId, item);
-    for (const [id, record] of Object.entries(changed)) byId.set(id, record);
+    for (const [id, record] of Object.entries(changed)) byId.set(id, { ...byId.get(id), ...record });
     return [...byId.values()];
   }, [items, changed]);
 
   function remember(record: Disbursement, reloadList: boolean) {
-    setChanged((current) => ({ ...current, [record.disbursementId]: record }));
+    setChanged((current) => ({
+      ...current,
+      [record.disbursementId]: { ...current[record.disbursementId], ...record },
+    }));
+    setRefreshCount((count) => count + 1);
     if (reloadList) reload();
   }
 
   // After an unknown outcome the Admin must see what the server really has for that Farmer.
   function showFarmerAndReload(id: string) {
     update({ farmer: id, page: 1 });
+    setRefreshCount((count) => count + 1);
     reload();
   }
 
@@ -145,6 +164,7 @@ export default function DisbursementsView() {
           key={selectedId}
           id={selectedId}
           known={known}
+          refreshCount={refreshCount}
           isAdmin={isAdmin}
           mobile={mobileById.get(known.find((item) => item.disbursementId === selectedId)?.farmerId ?? "") ?? null}
           onClose={() => update({ d: null })}
@@ -204,7 +224,6 @@ export default function DisbursementsView() {
 
         <DisbursementList
           items={shownItems}
-          known={known}
           mobileById={mobileById}
           selectedId={selectedId}
           loading={loading}

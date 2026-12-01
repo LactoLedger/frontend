@@ -175,8 +175,24 @@ export interface Disbursement {
   frequencyContext?: string
   disputeReason?: string | null
   reversalOfDisbursementId?: string | null
-  createdAt?: string
+  reversedByDisbursementId?: string | null
+  createdAt?: string // UTC, no zone suffix: read it with toUtcIso
   updatedAt?: string
+}
+
+// One entry of GET /disbursements/:id/history (Admin only).
+export interface DisbursementHistoryEntry {
+  role: 'ORIGINAL' | 'REVERSAL' | 'SUBSEQUENT_DISBURSEMENT'
+  disbursementId: string
+  farmerId: string
+  initiatingStaffId?: string
+  method: string
+  amount: number | string
+  date?: string
+  frequencyContext?: string
+  status: string
+  disputeReason?: string | null
+  reversalOfDisbursementId?: string | null
 }
 
 // ASSUMED: GET /api/v1/farmers/:farmerId/ledger. Display only.
